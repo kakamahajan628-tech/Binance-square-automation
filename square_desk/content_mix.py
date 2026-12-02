@@ -142,8 +142,8 @@ def suffix(brief, symbol):
                    f"{a['observations']['volume']}; ${b['symbol']} has hourly direction {b['observations']['hourly_direction']} "
                    f"and volume {b['observations']['volume']}. This alone does not establish correlation.")
     assets = [symbol] + [r['symbol'] for r in related]
-    tags = ['#' + s for s in assets] + ['#' + brief['tag'], '#CryptoLearning']
-    tags = list(dict.fromkeys(tags))[:1 + brief['ordinal'] % 5]
+    tags = ['#' + s for s in assets] + ['#' + brief['tag'], '#BinanceSquare', '#CryptoLearning']
+    tags = list(dict.fromkeys(tags))[:4 if len(assets) == 1 else 5]
     return '\n\n'.join(p for p in (context, brief['question'], ' '.join(tags)) if p)
 
 
@@ -187,7 +187,7 @@ def format_result(raw, evidence):
     # A question-led post already invites reflection; do not append another
     # mechanically repeated question after its explanation.
     public_suffix = suffix({**brief, 'question': ''}, evidence['symbol']) if '?' in body else brief['suffix']
-    body = body + '\n\n' + DISCLAIMER + '\n\n' + public_suffix
+    body = body + '\n\n' + public_suffix + '\n\n' + DISCLAIMER
     title = brief['title']
     proposed = re.sub(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', '', raw['title']).strip().replace('\u2014', ': ')
     boring = re.search(r'volume[- ]driven|volume (?:context|analysis|outlook)|market observations|heuristic|\banalysis$', proposed, re.I)
