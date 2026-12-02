@@ -70,8 +70,9 @@ class EfficientStorage:
         self._data_logs = OrderedDict()
         self._ram_bytes, self._history_bytes = 0, 0
         self._depth, self._history_token = 0, None
+        self._oversized = {}
         self._pinned = OrderedDict()
-        self.transfer_stats = {'volatile_writes_avoided':0,'history_reads_avoided':0,'evidence_frames_pinned':0}
+        self.transfer_stats = {'volatile_writes_avoided':0,'history_reads_avoided':0,'evidence_frames_pinned':0,'oversized_full_scans_avoided':0}
         super().__init__(path, **kwargs)
 
     def log(self, category, message, correlation='system'):
@@ -287,21 +288,35 @@ class EfficientStorage:
             if token != self._history_token:
                 self._history.clear()
                 self._history_bytes = 0
+                self._oversized.clear()
                 self._history_token = token
             if kind not in self._history:
+                now = time.monotonic()
+                if now < self._oversized.get(kind, 0):
+                    self.transfer_stats['oversized_full_scans_avoided'] = self.transfer_stats.get('oversized_full_scans_avoided', 0) + 1
+                    return super().list(kind,statuses,since,limit)
                 rows = super().list(kind,limit=10000)
                 entries = {}
                 size = 0
+                oversized = False
                 for row in rows:
                     try:
                         data = cache_encode(row)
                     except ValueError:
-                        return super().list(kind,statuses,since,limit)
+                        oversized = True
+                        break
                     charged = len(data) + len(row['id'].encode()) + 256
                     size += charged
                     if size > HISTORY_CACHE_BYTES:
-                        return super().list(kind,statuses,since,limit)
+                        oversized = True
+                        break
                     entries[row['id']] = {'created':row['created'],'status':row['status'],'data':data,'bytes':charged}
+                if oversized:
+                    self._oversized[kind] = now + 300
+                    if len(rows) < 10000:
+                        return [r for r in rows if r['created'] >= since and (not statuses or r['status'] in statuses)][:min(limit, 10000)]
+                    return super().list(kind,statuses,since,limit)
+                self._oversized.pop(kind, None)
                 if self._history_bytes + size > HISTORY_CACHE_BYTES:
                     while self._history and self._history_bytes+size>HISTORY_CACHE_BYTES:
                         self._evict_history_kind(next(iter(self._history)))
@@ -320,6 +335,7 @@ class EfficientStorage:
         finally:
             self._history.clear()
             self._history_bytes = 0
+            self._oversized.clear()
 
     def recover(self):
         try:
@@ -327,9 +343,11 @@ class EfficientStorage:
         finally:
             self._history.clear()
             self._history_bytes = 0
+            self._oversized.clear()
 
     def recover_submissions(self):
         try:return super().recover_submissions()
         finally:
             self._history.clear()
             self._history_bytes=0
+            self._oversized.clear()
