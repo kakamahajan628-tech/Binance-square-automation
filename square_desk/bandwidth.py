@@ -44,6 +44,7 @@ class OutboundMeter:
         self.started = self.clock()
         self.lock = Lock()
         self.totals, self.hours = defaultdict(Counter), {}
+        self.db_egress_totals, self.db_egress_hours = defaultdict(Counter), {}
 
     @staticmethod
     def hour(now):
@@ -71,6 +72,19 @@ class OutboundMeter:
                 if old < hour - 47*3600 or len(self.hours) > 48:
                     del self.hours[old]
 
+    def add_db_egress(self, source, *, response_bytes=0, snapshot=False):
+        source = source if source in SOURCES else 'postgres.other'
+        size = max(0, int(response_bytes))
+        values = {'response_bytes': size, 'responses': 1, 'snapshot_bytes': size if snapshot else 0}
+        hour = self.hour(self.clock())
+        with self.lock:
+            bucket = self.db_egress_hours.setdefault(hour, defaultdict(Counter))
+            self.db_egress_totals[source].update(values)
+            bucket[source].update(values)
+            for old in sorted(self.db_egress_hours):
+                if old < hour - 47*3600 or len(self.db_egress_hours) > 48:
+                    del self.db_egress_hours[old]
+
     @staticmethod
     def rows(values):
         result = []
@@ -88,6 +102,17 @@ class OutboundMeter:
         with self.lock:
             totals = {s:dict(c) for s,c in self.totals.items()}
             hours = {h:{s:dict(c) for s,c in bucket.items()} for h,bucket in self.hours.items()}
+            egress_totals = {s:dict(c) for s,c in self.db_egress_totals.items()}
+            egress_hours = {h:{s:dict(c) for s,c in bucket.items()} for h,bucket in self.db_egress_hours.items()}
+        def egress_rows(values):
+            return sorted([{'source':s,'label':SOURCES[s],**{k:int(v) for k,v in c.items()}}
+                           for s,c in values.items()], key=lambda r:(-r.get('response_bytes',0),r['source']))
+        def egress_window(start, end):
+            values = defaultdict(Counter)
+            for h,bucket in egress_hours.items():
+                if start <= h < end:
+                    for source,counters in bucket.items(): values[source].update(counters)
+            return egress_rows(values)
         def window(start, end):
             values = defaultdict(Counter)
             for h,bucket in hours.items():
@@ -103,6 +128,10 @@ class OutboundMeter:
                 'history':'RAM only; restart resets counters. Past months cannot be reconstructed.',
                 'sources':self.rows(totals), 'today':window(midnight,now+1),
                 'current_hour':window(hour,now+1), 'previous_hour':window(hour-3600,hour),
+                'db_provider_egress':{
+                    'totals':egress_rows(egress_totals),
+                    'today':egress_window(midnight,now+1),
+                },
                 'hourly_buckets_retained':len(hours)}
 
 
@@ -166,6 +195,11 @@ def observe_postgres_connection(url, *, failed=False):
                connection_attempts=0 if failed else 1,connection_failures=1 if failed else 0)
 
 
+def observe_postgres_response(url, size, *, snapshot=False):
+    _meter.add_db_egress(postgres_source(url), response_bytes=size, snapshot=snapshot)
+    return size
+
+
 def observe_turso(request, token, statements):
     sql = ' '.join(s for s,a in statements).lower()
     operation = ('snapshots' if 'square_restore_' in sql else
@@ -203,6 +237,16 @@ def compact_status():
         lines.extend(group)
         shown += 1
     if len(rows)>shown: lines.append('Remaining sources in authenticated /api/bandwidth.')
+    egress = report.get('db_provider_egress', {})
+    egress_totals = egress.get('totals', [])
+    if egress_totals:
+        egress_day = {r['source']:r for r in egress.get('today', [])}
+        egress_lines = ['DB provider egress (inbound response est.): total MB | today MB | snapshot MB']
+        for row in egress_totals:
+            src = row['source']
+            egress_lines.append(f"  {row['label']}: {mb(row.get('response_bytes',0))} | {mb(egress_day.get(src,{}).get('response_bytes',0))} | {mb(row.get('snapshot_bytes',0))}")
+        if len('\n'.join(lines+egress_lines).encode('utf-16-le'))<=5600:
+            lines.extend(egress_lines)
     lines.extend(['Previous hour observed: '+str(report['previous_hour']['observed_seconds'])+' sec (max 3600).',
                   'Inbound excluded. TLS/TCP/DNS/retransmits not measured. Attempts may fail before bytes leave.',
                   'RAM counters reset on restart. Full operations/windows: authenticated /api/bandwidth.'])
