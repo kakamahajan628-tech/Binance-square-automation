@@ -93,7 +93,10 @@ class Desk:
         from .runtime_status import RuntimeStatus
         self.runtime_status = RuntimeStatus(self)
         self.seen_switches = getattr(self.db.conn, 'switches', 0)
-        for key, value in self.db.state('runtime_settings', {}).items():
+        read_runtime = lambda: self.db.state('runtime_settings', {})
+        startup_read = getattr(self.db.conn, 'startup_read', None)
+        runtime_settings = startup_read(read_runtime, phase='runtime_settings') if startup_read else read_runtime()
+        for key, value in runtime_settings.items():
             if key in ('daily_target', 'hourly_cap', 'gap_seconds', 'mode', 'ai_auto_publish'):
                 setattr(settings, key, value)
         if settings.require_post_image:
