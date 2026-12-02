@@ -80,13 +80,14 @@ def concept_title(concept):
 
 
 def preview_instruction():
-    return (' Start the body with one or two concise complete sentences, aiming for a short first paragraph '
-            'of about 140 rendered characters. Put {{ticker}} in its first sentence. '
-            'Lead with the topic-specific question or a genuine tension supported by the supplied observations. '
-            'If there is no contradiction, use a clear question rather than inventing a paradox. '
+    return (' Open with one punchy, plain-English hook sentence under 120 characters containing {{ticker}} '
+            'so readers immediately see the live price or structure tension in the feed preview. '
+            'Follow with short 1-2 sentence paragraphs and clear line breaks rather than a dense textbook wall. '
+            'Lead with a sharp, specific trader question or real observation contrast from the supplied data. '
+            'If there is no contradiction, ask a direct practical question rather than inventing a paradox. '
             'Do not claim what everyone, whales or the crowd is doing; do not promise a hidden secret, '
-            'a breakout, a trap, a benefit or a larger audience. This is a readability target, not a reason '
-            'to omit caveats, cut sentences, or change the required overall word count. ')
+            'a breakout, a trap, a benefit or a larger audience. Keep all caveats, complete sentences, '
+            'and the required overall word count intact. ')
 
 
 def readable_opening(body, symbol):
