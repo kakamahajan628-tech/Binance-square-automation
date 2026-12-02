@@ -31,7 +31,9 @@ services:
       - key: DESK_DB_CLUSTER_ID
         sync: false
       - key: DESK_DB_FALLBACK_ORDER
-        value: neon,aiven,supabase
+        value: aiven,neon,supabase
+      - key: DESK_REPLICA_SYNC_SECONDS
+        value: '60'
       - key: DESK_STORAGE_EFFICIENT
         value: 'true'
       - key: DESK_ADMIN_TOKEN
