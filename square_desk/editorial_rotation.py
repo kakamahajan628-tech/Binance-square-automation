@@ -83,7 +83,8 @@ def apply(settings,db,event,brief,recent):
     question=re.sub(r'\b24h\b','daily',question)
     if ('{{' not in question and not re.search(r'\d|\$|follow|like this|comment below|dm me',question,re.I)):
         brief['question']=question
-    brief['question']=QUESTIONS[c['family']][c['id'] % len(QUESTIONS[c['family']])]
+    else:
+        brief['question']=QUESTIONS[c['family']][c['id'] % len(QUESTIONS[c['family']])]
     from .content_mix import STYLES
     brief['instruction']=STYLES[brief['style']][0]+' Explore this editorial research topic as a question: '+brief['instruction'].split(' Explore this editorial research topic as a question: ',1)[1]
     brief['tag']=STYLES[brief['style']][4]
