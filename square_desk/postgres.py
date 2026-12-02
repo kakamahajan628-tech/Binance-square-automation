@@ -6,7 +6,7 @@ strings and raw driver errors must not escape into Telegram or deployment logs.
 from contextlib import contextmanager
 import sqlite3
 import json
-from .bandwidth import record, observe_postgres, observe_postgres_connection
+from .bandwidth import record, observe_postgres, observe_postgres_connection, observe_postgres_response
 
 
 class DatabaseUnavailable(RuntimeError):
@@ -96,7 +96,7 @@ class PostgresConnection:
             with self.raw.cursor() as cursor:
                 cursor.execute(statement, args)
                 rows = [Row(row) for row in cursor.fetchall()] if cursor.description else []
-                record('postgres_response_payload_bytes',len(json.dumps(rows,default=str).encode()))
+                record('postgres_response_payload_bytes',observe_postgres_response(getattr(self,'url',''),len(json.dumps(rows,default=str).encode())))
                 return Result(rows, cursor.rowcount)
         except self.driver.IntegrityError as exc:
             # Preserve existing duplicate handling without leaking row contents.
@@ -208,7 +208,9 @@ class PostgresConnection:
                     'SELECT * FROM '+table+' ORDER BY '+orders[table],snapshot=True))
                 cursor.execute('SELECT * FROM '+table+' ORDER BY '+orders[table])
                 for row in cursor:
-                    yield Row(row)
+                    wrapped = Row(row)
+                    record('postgres_response_payload_bytes',observe_postgres_response(getattr(self,'url',''),len(json.dumps(wrapped,default=str).encode()),snapshot=True))
+                    yield wrapped
         except self.driver.Error as exc:
             raise DatabaseUnavailable('PostgreSQL snapshot stream unavailable',
                                       code=driver_error_code(exc,'snapshot')) from None
