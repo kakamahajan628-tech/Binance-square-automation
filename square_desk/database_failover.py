@@ -116,6 +116,7 @@ class Node:
         self.entity_attempted = None
         self.snapshot_rebuild = {}
         self.rebuild_attempts = 0
+        self.next_sync = 0
 
     def ready(self):
         if self.connection is None:
@@ -246,6 +247,10 @@ class FailoverConnection:
         self.entity_afterimages = entity_afterimages
         self.snapshot_rebuilds = snapshot_rebuilds
         self.rebuild_cache = None
+        try:
+            self.sync_interval = max(0, min(3600, int(os.getenv('DESK_REPLICA_SYNC_SECONDS', '0'))))
+        except ValueError:
+            self.sync_interval = 0
         self.bootstrap=True
         self.startup_read_active=False
         # Do not create empty app tables or choose a stale node during startup.
@@ -561,6 +566,8 @@ class FailoverConnection:
             for name, node in self.nodes.items():
                 if name == current or time.monotonic() < node.until or node.seq == head['seq']:
                     continue
+                if self.sync_interval > 0 and node.status == 'ready' and time.monotonic() < node.next_sync:
+                    continue
                 connection = None
                 try:
                     # Separate connection and one bounded background thread.
@@ -576,6 +583,8 @@ class FailoverConnection:
                     node.seq = replay(connection, self.journal, head, limit=128, stop=self.stopped,
                                       progress=progress)
                     node.status, node.last_error, node.failure_detail = 'ready', '', {}
+                    if self.sync_interval > 0:
+                        node.next_sync = time.monotonic() + self.sync_interval
                 except CatchUpPending as exc:
                     # A bounded successful batch is progress, not an outage.
                     # Continue in the background without a 60-second cooldown.
@@ -620,6 +629,10 @@ class FailoverConnection:
                             if code in {'database_unavailable','postgres_operation_failed','connection_failed',
                                         'connection_or_tls_failed','statement_timeout','lock_unavailable',
                                         'snapshot_fence_changed','snapshot_source_changed','snapshot_target_changed'}:
+                                if node.rebuild_attempts >= 3:
+                                    node.status,node.until='rebuild_retry_limit_reached',float('inf')
+                                    connection.close();clients.pop(name,None)
+                                    continue
                                 delay=min(3600,60*2**min(node.rebuild_attempts-1,6))
                                 node.status,node.until='rebuild_retry_wait',time.monotonic()+delay
                                 connection.close();clients.pop(name,None)
