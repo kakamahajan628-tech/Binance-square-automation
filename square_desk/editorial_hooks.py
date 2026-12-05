@@ -59,18 +59,17 @@ TITLES = {
 }
 
 QUESTIONS = {
-    1: ('Keep the rule or revise it after a missed move?', 'Process or outcome: which are you judging?'),
-    2: ('The headline or the underlying mechanism?', 'One clue or independent confirmation?'),
-    3: ('New evidence or a familiar bias?', 'The reference point or the full picture?'),
-    4: ('Recheck the evidence or keep the first interpretation?', 'A useful pause or a rushed conclusion?'),
-    5: ('Clear invalidation or a stronger-looking entry?', 'Follow the plan or reassess its assumptions?'),
-    6: ('Where does this analogy help, and where does it break?', 'The label or the mechanism behind it?'),
-    7: ('A clean close or a retest: which would add evidence?', 'What would weaken this reading?'),
-    8: ('Shared direction or different structure?', 'Same move, but the same risk?'),
-    9: ('A useful rule or a familiar shortcut?', 'Have you changed the rule after seeing the candle?'),
-    10: ('More confidence or clearer limitations?', 'A strong claim or evidence you can check?'),
+    1: ('Chasing this move or waiting for a pullback?', 'Staying patient or feeling the FOMO right now?'),
+    2: ('Real breakout or classic fakeout — which side are you on?', 'Continuation next or quick rejection here?'),
+    3: ('Be honest: sticking to your levels or trading the candle?', 'Buying the dip or waiting for a lower sweep?'),
+    4: ('Entering here or sitting on hands for a cleaner retest?', 'Strong momentum or overextended chop?'),
+    5: ('Tight stop or giving this volatility room to breathe?', 'Would you take profits here or let it ride?'),
+    6: ('Bullish continuation or liquidity trap — what is your read?', 'Watching the chart or already positioned?'),
+    7: ('Clean close above resistance or rejection back into range?', 'What level flips your bias on this chart?'),
+    8: ('Riding the leader or rotating into the laggard?', 'Which ticker has the cleaner setup today?'),
+    9: ('Patient sniper or instant green-candle clicker?', 'How many times has this exact trap caught you?'),
+    10: ('Bold targets or clear invalidation — what matters more?', 'Bullish or bearish from these levels?'),
 }
-
 
 def concept_title(concept):
     title = TITLES.get(concept['id'], concept['title'].replace('$SYMBOL:', '').replace('$SYMBOL', '').strip())
@@ -80,15 +79,13 @@ def concept_title(concept):
 
 
 def preview_instruction():
-    return (' Open with one punchy, plain-English hook sentence under 120 characters containing {{ticker}} '
-            'so readers immediately see the live price or structure tension in the feed preview. '
-            'Follow with short 1-2 sentence paragraphs and clear line breaks rather than a dense textbook wall. '
-            'Lead with a sharp, specific trader question or real observation contrast from the supplied data. '
-            'If there is no contradiction, ask a direct practical question rather than inventing a paradox. '
-            'Do not claim what everyone, whales or the crowd is doing; do not promise a hidden secret, '
-            'a breakout, a trap, a benefit or a larger audience. Keep all caveats, complete sentences, '
-            'and the required overall word count intact. ')
-
+    return (' Write in crisp, natural Crypto Twitter / Binance Square trader English for fast mobile reading. '
+            'Start with one punchy hook line under 110 characters with {{ticker}} in the first five words. '
+            'Follow with 2-3 ultra-short scannable lines or bullet points covering only the key live levels and volume clue. '
+            'Natural trader phrasing (fakeout, retest, sweep, dip-buying, FOMO, chop) is encouraged when backed by the candles. '
+            'Avoid academic textbook phrases like "hypothetical mechanism" or "thought experiment". '
+            'Do not claim what whales or insiders are doing; do not promise guaranteed profits, breakouts or traps. '
+            'Keep all caveats, complete sentences, and the configured word count intact. ')
 
 def readable_opening(body, symbol):
     # An evidence-bound cashtag, without another AI call or an invented hook.
