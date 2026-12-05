@@ -122,8 +122,10 @@ def events(row, settings):
         observations.append(('volume', 70, 'volume'))
     if m['price'] > m['resistance'] or m['price'] < m['support']:
         observations.append(('range_break', 60, 'structure'))
-    if c.get('24h') is not None and abs(c['24h']) >= 5:
-        observations.append(('mover', 50, 'momentum'))
+    if c.get('24h') is not None and abs(c['24h']) >= 12:
+        observations.append(('mover', 90, 'momentum'))
+    elif c.get('24h') is not None and abs(c['24h']) >= 5:
+        observations.append(('mover', 75, 'momentum'))
     # Quiet price action is still evidence; it is not a fabricated breakout.
     if not observations and (m.get('quote_volume_24h') or 0)>=settings.min_quote_volume and all(type(m.get(k)) in (int,float) and math.isfinite(m[k]) for k in ('price','support','resistance','ema20','ema50')):
         observations.append(('mover',35,'quiet_structure'))
