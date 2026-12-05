@@ -1,4 +1,4 @@
-"""4-Format Pro Binance Square Charts: 100% factual OHLCV, auto-rotating mobile designs."""
+"""8-Format Layman-Friendly Pro Binance Square Charts: 100% factual OHLCV, zero jargon."""
 from datetime import datetime, timezone
 import math
 from PIL import Image, ImageDraw
@@ -12,7 +12,6 @@ UP_COL = '#00D98B'
 DOWN_COL = '#FF4D6A'
 ACCENT_COL = '#F0B90B'
 SEC_COL = '#38BDF8'
-PURPLE_COL = '#A78BFA'
 PANEL_COL = '#111824'
 CARD_BG = '#0D1420'
 LINE_COL = '#223047'
@@ -145,43 +144,47 @@ def _place_axis_tags(c, x1, py0, py1, grid_ticks, level_tags, right_edge=1384):
 
 def _draw_bottom_stats(c, rsi_val, rv, vwap_val, price, by=762):
     bh, bw = 84, 438
+    # Card 1: Layman Heat Meter (RSI)
     c.card((44, by, 44 + bw, by + bh), fill=PANEL_COL, outline=LINE_COL)
-    rsi_state = 'OVERBOUGHT' if finite(rsi_val) and rsi_val >= 70 else 'OVERSOLD' if finite(rsi_val) and rsi_val <= 30 else 'NEUTRAL'
-    rsi_col = DOWN_COL if rsi_state == 'OVERBOUGHT' else UP_COL if rsi_state == 'OVERSOLD' else SEC_COL
-    c.text(62, by + 12, 'RSI (14) MOMENTUM', 15, MUTED_COL, 'bold')
-    c.text(62, by + 38, f'{rsi_val:.1f}' if finite(rsi_val) else 'N/A', 30, rsi_col, 'mono')
-    c.text(170, by + 46, rsi_state, 16, rsi_col, 'bold')
+    rsi_state = 'HEATED' if finite(rsi_val) and rsi_val >= 70 else 'COOLED OFF' if finite(rsi_val) and rsi_val <= 30 else 'BALANCED'
+    rsi_col = DOWN_COL if rsi_state == 'HEATED' else UP_COL if rsi_state == 'COOLED OFF' else SEC_COL
+    c.text(62, by + 12, 'HEAT METER (RSI)', 15, MUTED_COL, 'bold')
+    c.text(62, by + 38, f'{rsi_val:.0f}' if finite(rsi_val) else 'N/A', 30, rsi_col, 'mono')
+    c.text(132, by + 46, rsi_state, 16, rsi_col, 'bold')
     if finite(rsi_val):
-        gx0, gy0, gx1 = 285, by + 46, 44 + bw - 20
+        gx0, gy0, gx1 = 278, by + 46, 44 + bw - 20
         c.d.rounded_rectangle((gx0, gy0, gx1, gy0 + 12), radius=6, fill='#1E293B')
         dot_x = gx0 + max(0.0, min(1.0, float(rsi_val) / 100.0)) * (gx1 - gx0)
         c.d.rounded_rectangle((gx0, gy0, max(gx0 + 8, dot_x), gy0 + 12), radius=6, fill=rsi_col)
         c.d.ellipse((dot_x - 7, gy0 - 1, dot_x + 7, gy0 + 13), fill=INK_COL)
-        c.text(gx0, by + 22, '30', 13, MUTED_COL, 'mono')
-        c.text(gx1 - 18, by + 22, '70', 13, MUTED_COL, 'mono')
+        c.text(gx0, by + 22, 'Cool', 13, MUTED_COL)
+        c.text(gx1 - 24, by + 22, 'Hot', 13, MUTED_COL)
 
+    # Card 2: Trading Activity (Relative Volume)
     x2 = 44 + bw + 23
-    rv_col = ACCENT_COL if finite(rv) and rv >= 2.0 else INK_COL
-    c.card((x2, by, x2 + bw, by + bh), fill=PANEL_COL, outline=ACCENT_COL if finite(rv) and rv >= 2.0 else LINE_COL)
-    c.text(x2 + 18, by + 12, 'RELATIVE VOLUME', 15, MUTED_COL, 'bold')
-    c.text(x2 + 18, by + 38, f'{rv:.2f}x' if finite(rv) else 'N/A', 30, rv_col, 'mono')
-    rv_lbl = 'HIGH ACTIVITY' if finite(rv) and rv >= 2.0 else 'NORMAL FLOW'
-    c.text(x2 + 175, by + 46, rv_lbl, 16, rv_col if rv_lbl == 'HIGH ACTIVITY' else MUTED_COL, 'bold')
+    rv_high = finite(rv) and rv >= 2.0
+    rv_col = ACCENT_COL if rv_high else INK_COL
+    c.card((x2, by, x2 + bw, by + bh), fill=PANEL_COL, outline=ACCENT_COL if rv_high else LINE_COL)
+    c.text(x2 + 18, by + 12, 'TRADING ACTIVITY', 15, MUTED_COL, 'bold')
+    c.text(x2 + 18, by + 38, f'{rv:.1f}x' if finite(rv) else 'N/A', 30, rv_col, 'mono')
+    rv_lbl = 'BIG VOLUME SPIKE' if rv_high else 'NORMAL ACTIVITY'
+    c.text(x2 + 145, by + 46, rv_lbl, 16, rv_col if rv_high else MUTED_COL, 'bold')
 
+    # Card 3: Average Paid Price (VWAP)
     x3 = x2 + bw + 23
     vwap_col = UP_COL if finite(vwap_val) and price >= vwap_val else DOWN_COL if finite(vwap_val) else INK_COL
     c.card((x3, by, x3 + bw, by + bh), fill=PANEL_COL, outline=LINE_COL)
-    c.text(x3 + 18, by + 12, 'ROLLING VWAP', 15, MUTED_COL, 'bold')
+    c.text(x3 + 18, by + 12, '24H AVERAGE PRICE', 15, MUTED_COL, 'bold')
     c.text(x3 + 18, by + 38, fmt_price(vwap_val), 30, vwap_col, 'mono')
     if finite(vwap_val) and vwap_val > 0:
         vdiff = (price - vwap_val) / vwap_val * 100.0
-        vtxt = f'{vdiff:+.2f}% vs VWAP'
-        vw = int(c.d.textlength(vtxt, font=load_font(16, 'mono')))
-        c.text(x3 + bw - 18 - vw, by + 46, vtxt, 16, vwap_col, 'mono')
+        vtxt = f'{"Above" if vdiff >= 0 else "Below"} by {abs(vdiff):.1f}%'
+        vw = int(c.d.textlength(vtxt, font=load_font(16, 'bold')))
+        c.text(x3 + bw - 18 - vw, by + 46, vtxt, 16, vwap_col, 'bold')
 
 
 # =====================================================================
-# FORMAT 1: HERO CANDLESTICK + ZONES + EMA CLOUD + VOLUME
+# FORMAT 1: HERO PRICE & KEY LEVELS (CEILING / FLOOR / VOLUME)
 # =====================================================================
 def _render_hero_candles(snapshot, m, a, visible, ema20, ema50, tf_label, hero_tag, hero_col, price, chg_24h, mood_col):
     c = _init_canvas(mood_col)
@@ -192,16 +195,16 @@ def _render_hero_candles(snapshot, m, a, visible, ema20, ema50, tf_label, hero_t
     x0, x1, py0, py1, vy0, vy1 = 74, 1206, 166, 560, 590, 692
 
     lx = 74
-    for label, col in (('EMA 20', SEC_COL), ('EMA 50', ACCENT_COL), ('Resistance', DOWN_COL), ('Support', UP_COL)):
+    for label, col in (('Fast Trend', SEC_COL), ('Slow Trend', ACCENT_COL), ('Ceiling (Res)', DOWN_COL), ('Floor (Sup)', UP_COL)):
         c.d.rounded_rectangle((lx, 130, lx + 18, 140), radius=3, fill=col)
         c.text(lx + 26, 124, label, 18, MUTED_COL, 'bold')
-        lx += int(c.d.textlength(label, font=load_font(18, 'bold'))) + 50
+        lx += int(c.d.textlength(label, font=load_font(18, 'bold'))) + 44
 
     dist_parts = []
     if finite(res_v) and price > 0:
-        dist_parts.append(f'To Res {(res_v - price) / price * 100.0:+.1f}%')
+        dist_parts.append(f'Ceiling {(res_v - price) / price * 100.0:+.1f}%')
     if finite(sup_v) and price > 0:
-        dist_parts.append(f'To Sup {(sup_v - price) / price * 100.0:+.1f}%')
+        dist_parts.append(f'Floor {(sup_v - price) / price * 100.0:+.1f}%')
     if dist_parts:
         dtxt = '   |   '.join(dist_parts)
         c.text(x1 - int(c.d.textlength(dtxt, font=load_font(17, 'mono'))), 126, dtxt, 17, MUTED_COL, 'mono')
@@ -222,11 +225,9 @@ def _render_hero_candles(snapshot, m, a, visible, ema20, ema50, tf_label, hero_t
     overlay = Image.new('RGBA', c.image.size, (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
     if finite(res_v) and lo <= res_v <= hi:
-        ry = py(res_v)
-        od.rectangle((x0, max(py0, ry - 13), x1, min(py1, ry + 13)), fill=hex_rgba(DOWN_COL, 42))
+        od.rectangle((x0, max(py0, py(res_v) - 13), x1, min(py1, py(res_v) + 13)), fill=hex_rgba(DOWN_COL, 42))
     if finite(sup_v) and lo <= sup_v <= hi:
-        sy = py(sup_v)
-        od.rectangle((x0, max(py0, sy - 13), x1, min(py1, sy + 13)), fill=hex_rgba(UP_COL, 42))
+        od.rectangle((x0, max(py0, py(sup_v) - 13), x1, min(py1, py(sup_v) + 13)), fill=hex_rgba(UP_COL, 42))
     close_pts = [(x0 + (i + 0.5) * step, py(b.close)) for i, b in enumerate(visible)]
     od.polygon([(close_pts[0][0], py1)] + close_pts + [(close_pts[-1][0], py1)], fill=hex_rgba(mood_col, 16))
     pts20 = [(x0 + (i + 0.5) * step, py(v)) for i, v in enumerate(ema20)]
@@ -262,7 +263,7 @@ def _render_hero_candles(snapshot, m, a, visible, ema20, ema50, tf_label, hero_t
     max_vol_i = max(range(len(visible)), key=lambda i: visible[i].volume)
     bh_w = max(5, int(step * 0.36))
     c.d.line((x0, vy0 - 12, x1, vy0 - 12), fill=LINE_COL, width=1)
-    c.text(x0, vy0 - 8, 'VOLUME', 15, MUTED_COL, 'bold')
+    c.text(x0, vy0 - 8, 'TRADING VOLUME', 15, MUTED_COL, 'bold')
 
     for i, b in enumerate(visible):
         cx = x0 + (i + 0.5) * step
@@ -301,7 +302,8 @@ def _render_hero_candles(snapshot, m, a, visible, ema20, ema50, tf_label, hero_t
         idx = min(len(visible) - 1, int(k * (len(visible) - 1) / 4))
         tx = x0 + (idx + 0.5) * step
         ts = datetime.fromtimestamp(visible[idx].end, timezone.utc).strftime('%H:%M') + (' UTC' if k == 4 else '')
-        c.text(int(max(x0, min(x1 - c.d.textlength(ts, font=load_font(17, 'mono')), tx - c.d.textlength(ts, font=load_font(17, 'mono')) / 2))), 706, ts, 17, MUTED_COL, 'mono')
+        tsw = c.d.textlength(ts, font=load_font(17, 'mono'))
+        c.text(int(max(x0, min(x1 - tsw, tx - tsw / 2))), 706, ts, 17, MUTED_COL, 'mono')
 
     _draw_bottom_stats(c, m.get('rsi'), m.get('relative_volume'), a.get('vwap'), price)
     c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · {tf_label} closed candles · 48 bars', 18, MUTED_COL)
@@ -309,7 +311,7 @@ def _render_hero_candles(snapshot, m, a, visible, ema20, ema50, tf_label, hero_t
 
 
 # =====================================================================
-# FORMAT 2: VERSUS / LEADERBOARD BATTLE CARD (MULTI-COIN)
+# FORMAT 2: WHO IS WINNING TODAY? (COIN BATTLE)
 # =====================================================================
 def _render_versus_battle(snapshot, context, tf_label):
     curves = context['peer_curves'][:3]
@@ -320,13 +322,12 @@ def _render_versus_battle(snapshot, context, tf_label):
 
     vs_title = '  vs  '.join('$' + p['symbol'] for p in ranked)
     c.text(46, 26, vs_title, 48, INK_COL, 'bold')
-    badge = 'RELATIVE STRENGTH BATTLE'
+    badge = 'WHO IS WINNING TODAY?'
     bw = int(c.d.textlength(badge, font=load_font(19, 'bold'))) + 36
     c.d.rounded_rectangle((1394 - bw, 34, 1394, 74), radius=12, fill='#162033', outline=ACCENT_COL, width=2)
     c.text(1394 - bw + 18, 43, badge, 19, ACCENT_COL, 'bold')
 
     palette_cols = (UP_COL, SEC_COL, ACCENT_COL)
-    # Top 3 Leaderboard Cards
     cw = (1352 - 23 * (len(ranked) - 1)) // max(1, len(ranked))
     for i, p in enumerate(ranked):
         kx = 44 + i * (cw + 23)
@@ -340,9 +341,8 @@ def _render_versus_battle(snapshot, context, tf_label):
         pstr = f'{pct:+.2f}%'
         pw = int(c.d.textlength(pstr, font=load_font(32, 'mono')))
         c.text(kx + cw - 20 - pw, 120, pstr, 32, pcol, 'mono')
-        c.text(kx + 92, 162, 'Leader on shared window' if i == 0 else f'{pct - leader_chg:+.2f}% vs #{1}', 16, MUTED_COL)
+        c.text(kx + 92, 162, 'Strongest mover' if i == 0 else f'{pct - leader_chg:+.2f}% behind #1', 16, MUTED_COL)
 
-    # Full-width Normalized Performance Chart
     c.card((44, 218, 1396, 826), fill=CARD_BG, outline=LINE_COL)
     x0, x1, py0, py1 = 78, 1226, 268, 766
     all_pct = [v - 100.0 for p in ranked for v in p['indexed']]
@@ -357,12 +357,9 @@ def _render_versus_battle(snapshot, context, tf_label):
         gy = py0 + j * (py1 - py0) / 4
         c.d.line((x0, gy, x1, gy), fill='#1A2538', width=1)
         grid_ticks.append((gy, f'{hi - j * (hi - lo) / 4:+.1f}%'))
-
-    # Zero baseline
     zy = py(0.0)
     dashed_line(c.d, x0, zy, x1, MUTED_COL, dash=8, gap=6, width=2)
 
-    # Soft glow under leader curve
     overlay = Image.new('RGBA', c.image.size, (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
     l_vals = [v - 100.0 for v in ranked[0]['indexed']]
@@ -384,27 +381,26 @@ def _render_versus_battle(snapshot, context, tf_label):
         level_tags.append((ey, f"{p['symbol']} {vals[-1]:+.1f}%", col, '#071018'))
 
     _place_axis_tags(c, x1, py0, py1, grid_ticks, level_tags)
-    c.text(78, 784, 'Indexed to 0.0% at shared start close · exact same closed-candle timestamps', 17, MUTED_COL)
-    c.text(46, 854, f'{snapshot.source} spot · {tf_label} peer comparison · closed observations', 18, MUTED_COL)
+    c.text(78, 784, 'All coins start at 0.0% on the same time window so you can see who moved faster', 17, MUTED_COL)
+    c.text(46, 854, f'{snapshot.source} spot · {tf_label} head-to-head comparison', 18, MUTED_COL)
     return c.image
 
 
 # =====================================================================
-# FORMAT 3: KEY-LEVELS RADAR HUD (ZOOMED ACTION + VERTICAL LADDER)
+# FORMAT 3: LEVELS TO WATCH (ZOOMED CANDLES + LAYMAN LEVEL LADDER)
 # =====================================================================
-def _render_levels_radar(snapshot, m, a, cs, ema20, tf_label, hero_tag, hero_col, price, chg_24h, mood_col):
+def _render_levels_radar(snapshot, m, a, cs, ema20, tf_label, price, chg_24h, mood_col):
     c = _init_canvas(mood_col)
-    _draw_header(c, snapshot, tf_label, 'KEY LEVELS RADAR', ACCENT_COL, price, chg_24h, mood_col)
+    _draw_header(c, snapshot, tf_label, 'LEVELS TO WATCH', ACCENT_COL, price, chg_24h, mood_col)
 
     visible = cs[-28:]
     e20 = ema20[-len(visible):]
     res_v, sup_v, vwap_val = m.get('resistance'), m.get('support'), a.get('vwap')
     res24, sup24 = m.get('resistance_24h'), m.get('support_24h')
 
-    # Left 64%: Zoomed-in 28-candle chart
     c.card((44, 108, 926, 744), fill=CARD_BG, outline=LINE_COL)
     x0, x1, py0, py1 = 72, 888, 162, 686
-    c.text(72, 124, f'ZOOMED PRICE ACTION  ·  LAST {len(visible)} BARS', 18, MUTED_COL, 'bold')
+    c.text(72, 124, f'RECENT PRICE ACTION  ·  LAST {len(visible)} CANDLES', 18, MUTED_COL, 'bold')
 
     lo = min(min(b.low for b in visible), min(e20))
     hi = max(max(b.high for b in visible), max(e20))
@@ -435,7 +431,6 @@ def _render_levels_radar(snapshot, m, a, cs, ema20, tf_label, hero_tag, hero_col
         dashed_line(c.d, x0, py(res_v), x1, DOWN_COL, dash=12, gap=6, width=2)
     if finite(sup_v) and lo <= sup_v <= hi:
         dashed_line(c.d, x0, py(sup_v), x1, UP_COL, dash=12, gap=6, width=2)
-
     pts20 = [(x0 + (i + 0.5) * step, py(v)) for i, v in enumerate(e20)]
     if len(pts20) > 1:
         c.d.line(pts20, fill=SEC_COL, width=3)
@@ -448,64 +443,59 @@ def _render_levels_radar(snapshot, m, a, cs, ema20, tf_label, hero_tag, hero_col
         top, bot = min(py(b.open), py(b.close)), max(py(b.open), py(b.close))
         c.d.rounded_rectangle((cx - bh_w, top, cx + bh_w, max(top + 4, bot)), radius=3, fill=col)
 
-    ly = py(visible[-1].close)
-    dashed_line(c.d, x0, ly, x1, ACCENT_COL, dash=6, gap=5, width=2)
+    dashed_line(c.d, x0, py(visible[-1].close), x1, ACCENT_COL, dash=6, gap=5, width=2)
     for k in range(4):
         idx = min(len(visible) - 1, int(k * (len(visible) - 1) / 3))
         tx = x0 + (idx + 0.5) * step
         ts = datetime.fromtimestamp(visible[idx].end, timezone.utc).strftime('%H:%M') + (' UTC' if k == 3 else '')
         c.text(int(max(x0, min(x1 - 95, tx - 32))), 702, ts, 17, MUTED_COL, 'mono')
 
-    # Right 34%: Vertical Key-Levels Radar Ladder
     c.card((950, 108, 1396, 744), fill=PANEL_COL, outline=LINE_COL)
-    c.text(978, 130, 'PRICE LEVEL LADDER', 20, ACCENT_COL, 'bold')
+    c.text(978, 130, 'KEY PRICE LEVELS', 20, ACCENT_COL, 'bold')
 
     ladder = []
     if finite(res24) and (not finite(res_v) or abs(res24 - res_v) / max(price, 1e-6) > 0.002):
-        ladder.append(('24H HIGH', res24, DOWN_COL))
+        ladder.append(('TODAY HIGH', res24, DOWN_COL))
     if finite(res_v):
-        ladder.append(('RESISTANCE', res_v, DOWN_COL))
-    ladder.append(('CURRENT PRICE', price, ACCENT_COL))
+        ladder.append(('CEILING (RES)', res_v, DOWN_COL))
+    ladder.append(('PRICE NOW', price, ACCENT_COL))
     if finite(vwap_val):
-        ladder.append(('ROLLING VWAP', vwap_val, SEC_COL))
+        ladder.append(('AVERAGE PRICE', vwap_val, SEC_COL))
     if finite(sup_v):
-        ladder.append(('SUPPORT', sup_v, UP_COL))
+        ladder.append(('FLOOR (SUP)', sup_v, UP_COL))
     if finite(sup24) and (not finite(sup_v) or abs(sup24 - sup_v) / max(price, 1e-6) > 0.002):
-        ladder.append(('24H LOW', sup24, UP_COL))
+        ladder.append(('TODAY LOW', sup24, UP_COL))
     ladder.sort(key=lambda r: r[1], reverse=True)
     ladder = ladder[:5]
 
-    row_h = 98
-    start_y = 180
+    row_h, start_y = 98, 180
     for idx, (lbl, val, col) in enumerate(ladder):
         ry = start_y + idx * (row_h + 12)
-        is_now = lbl == 'CURRENT PRICE'
+        is_now = lbl == 'PRICE NOW'
         c.d.rounded_rectangle((974, ry, 1372, ry + row_h), radius=14,
                               fill='#1B263B' if is_now else CARD_BG, outline=col if is_now else LINE_COL, width=2)
         c.d.rounded_rectangle((974, ry, 984, ry + row_h), radius=4, fill=col)
         c.text(1000, ry + 14, lbl, 16, col if is_now else MUTED_COL, 'bold')
         c.text(1000, ry + 42, fmt_price(val), 30, INK_COL if is_now else col, 'mono')
         if not is_now and price > 0:
-            diff = (val - price) / price * 100.0
-            dstr = f'{diff:+.2f}%'
+            dstr = f'{(val - price) / price * 100.0:+.1f}%'
             dw = int(c.d.textlength(dstr, font=load_font(19, 'mono')))
             c.text(1354 - dw, ry + 48, dstr, 19, col, 'mono')
         else:
             c.text(1292, ry + 48, 'LIVE', 18, ACCENT_COL, 'bold')
 
     _draw_bottom_stats(c, m.get('rsi'), m.get('relative_volume'), vwap_val, price)
-    c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · {tf_label} key levels radar', 18, MUTED_COL)
+    c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · {tf_label} levels to watch', 18, MUTED_COL)
     return c.image
 
 
 # =====================================================================
-# FORMAT 4: MOMENTUM PULSE INFOGRAPHIC (GLOWING AREA CURVE + 4 METERS)
+# FORMAT 4: MARKET MOOD SCORECARD (GLOWING CURVE + 4 SIMPLE METERS)
 # =====================================================================
-def _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, hero_tag, hero_col, price, chg_24h, mood_col):
+def _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, price, chg_24h, mood_col):
     c = _init_canvas(mood_col)
-    _draw_header(c, snapshot, tf_label, 'MOMENTUM PULSE', mood_col, price, chg_24h, mood_col)
+    _draw_header(c, snapshot, tf_label, 'MARKET MOOD', mood_col, price, chg_24h, mood_col)
 
-    # Top glowing smooth price-area card
     c.card((44, 108, 1396, 540), fill=CARD_BG, outline=LINE_COL)
     x0, x1, py0, py1 = 76, 1210, 152, 480
     closes = [b.close for b in visible]
@@ -518,7 +508,6 @@ def _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, hero
 
     overlay = Image.new('RGBA', c.image.size, (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
-    # Multi-layer vertical fade under curve
     od.polygon([(pts[0][0], py1)] + pts + [(pts[-1][0], py1)], fill=hex_rgba(mood_col, 48))
     c.image = Image.alpha_composite(c.image.convert('RGBA'), overlay).convert('RGB')
     c.d = ImageDraw.Draw(c.image)
@@ -529,12 +518,11 @@ def _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, hero
         c.d.line((x0, gy, x1, gy), fill='#1A2538', width=1)
         grid_ticks.append((gy, fmt_price(hi - j * (hi - lo) / 3)))
 
-    # VWAP line across area chart
     vwap_val = a.get('vwap')
     level_tags = []
     if finite(vwap_val) and lo <= vwap_val <= hi:
         dashed_line(c.d, x0, py(vwap_val), x1, SEC_COL, dash=10, gap=6, width=2)
-        level_tags.append((py(vwap_val), 'VWAP ' + fmt_price(vwap_val), SEC_COL, '#071018'))
+        level_tags.append((py(vwap_val), 'AVG ' + fmt_price(vwap_val), SEC_COL, '#071018'))
 
     if len(pts) > 1:
         c.d.line(pts, fill=mood_col, width=5)
@@ -549,20 +537,17 @@ def _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, hero
         ts = datetime.fromtimestamp(visible[idx].end, timezone.utc).strftime('%H:%M') + (' UTC' if k == 4 else '')
         c.text(int(max(x0, min(x1 - 95, tx - 32))), 496, ts, 17, MUTED_COL, 'mono')
 
-    # Bottom 4 Big Infographic Pulse Cards (2x2 or 4-across)
-    rv = m.get('relative_volume')
-    rsi_val = m.get('rsi')
-    atr_pct = (m.get('atr') / price * 100.0) if finite(m.get('atr')) and price > 0 else None
+    rv, rsi_val = m.get('relative_volume'), m.get('rsi')
     trend_ok = visible[-1].close > ema20[-1] > ema50[-1]
     bear_ok = visible[-1].close < ema20[-1] < ema50[-1]
-    trend_lbl = 'BULLISH' if trend_ok else 'BEARISH' if bear_ok else 'MIXED'
+    trend_lbl = 'UPTREND' if trend_ok else 'DOWNTREND' if bear_ok else 'SIDEWAYS'
     trend_col = UP_COL if trend_ok else DOWN_COL if bear_ok else ACCENT_COL
 
     cards = (
-        ('24H MOMENTUM', fmt_pct(chg_24h), mood_col, max(0.08, min(1.0, abs(chg_24h or 0) / 15.0)), 'Strong move' if abs(chg_24h or 0) >= 5 else 'Steady tape'),
-        ('VOLUME SPIKE', f'{rv:.2f}x' if finite(rv) else 'N/A', ACCENT_COL if finite(rv) and rv >= 2 else SEC_COL, max(0.08, min(1.0, (rv or 0) / 3.5)), 'Above avg' if finite(rv) and rv >= 1.5 else 'Normal flow'),
-        ('RSI (14)', f'{rsi_val:.1f}' if finite(rsi_val) else 'N/A', DOWN_COL if finite(rsi_val) and rsi_val >= 70 else UP_COL if finite(rsi_val) and rsi_val <= 30 else SEC_COL, max(0.05, min(1.0, (rsi_val or 50) / 100.0)), 'Overbought' if finite(rsi_val) and rsi_val >= 70 else 'Oversold' if finite(rsi_val) and rsi_val <= 30 else 'Balanced'),
-        ('TREND ALIGN', trend_lbl, trend_col, 0.85 if trend_ok or bear_ok else 0.50, f'ATR {atr_pct:.2f}%' if finite(atr_pct) else 'EMA 20/50'),
+        ('24H MOVE', fmt_pct(chg_24h), mood_col, max(0.08, min(1.0, abs(chg_24h or 0) / 15.0)), 'Big mover' if abs(chg_24h or 0) >= 5 else 'Steady pace'),
+        ('TRADING VOLUME', f'{rv:.1f}x' if finite(rv) else 'N/A', ACCENT_COL if finite(rv) and rv >= 2 else SEC_COL, max(0.08, min(1.0, (rv or 0) / 3.5)), 'Heavy action' if finite(rv) and rv >= 2 else 'Normal flow'),
+        ('HEAT (RSI)', f'{rsi_val:.0f}' if finite(rsi_val) else 'N/A', DOWN_COL if finite(rsi_val) and rsi_val >= 70 else UP_COL if finite(rsi_val) and rsi_val <= 30 else SEC_COL, max(0.05, min(1.0, (rsi_val or 50) / 100.0)), 'Overheated' if finite(rsi_val) and rsi_val >= 70 else 'Cooled off' if finite(rsi_val) and rsi_val <= 30 else 'Balanced'),
+        ('TREND DIRECTION', trend_lbl, trend_col, 0.85 if trend_ok or bear_ok else 0.50, 'Price above avg' if trend_ok else 'Price below avg' if bear_ok else 'Mixed signals'),
     )
     cw, cy, ch = 322, 566, 260
     for i, (title, val, col, fill_f, sub) in enumerate(cards):
@@ -571,12 +556,312 @@ def _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, hero
         c.text(kx + 22, cy + 22, title, 16, MUTED_COL, 'bold')
         c.text(kx + 22, cy + 68, val, 42, col, 'mono')
         c.text(kx + 22, cy + 134, sub, 20, INK_COL)
-        # Visual meter bar at bottom of card
         bx0, by0, bx1 = kx + 22, cy + 196, kx + cw - 22
         c.d.rounded_rectangle((bx0, by0, bx1, by0 + 18), radius=9, fill='#1E293B')
         c.d.rounded_rectangle((bx0, by0, int(bx0 + max(18, (bx1 - bx0) * fill_f)), by0 + 18), radius=9, fill=col)
 
-    c.text(46, 854, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · {tf_label} momentum pulse ({len(visible)} bars)', 18, MUTED_COL)
+    c.text(46, 854, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · quick market mood', 18, MUTED_COL)
+    return c.image
+
+
+# =====================================================================
+# FORMAT 5: SHORT vs DAILY MOVE (MULTI-TIMEFRAME BARS)
+# =====================================================================
+def _render_timeframe_bars(snapshot, m, a, cs, visible, tf_label, price, chg_24h, mood_col):
+    c = _init_canvas(mood_col)
+    _draw_header(c, snapshot, tf_label, 'SHORT vs DAILY MOVE', SEC_COL, price, chg_24h, mood_col)
+
+    # Compute exact multi-timeframe % returns from saved 15m candles
+    def ret(bars):
+        if len(cs) > bars and cs[-(bars + 1)].close > 0:
+            return (cs[-1].close - cs[-(bars + 1)].close) / cs[-(bars + 1)].close * 100.0
+        return None
+
+    tf_rows = [
+        ('Last 15 Min', ret(1)),
+        ('Last 1 Hour', ret(4)),
+        ('Last 4 Hours', ret(16)),
+        ('Last 12 Hours', ret(48)),
+        ('Last 24 Hours', chg_24h if finite(chg_24h) else ret(96)),
+    ]
+    tf_rows = [(lbl, v) for lbl, v in tf_rows if finite(v)]
+
+    # Left 56%: Big Horizontal Momentum Bars
+    c.card((44, 108, 848, 744), fill=CARD_BG, outline=LINE_COL)
+    c.text(74, 132, 'HOW FAST IS IT MOVING?', 22, ACCENT_COL, 'bold')
+    c.text(74, 166, 'Green = price up  ·  Red = price down across each time window', 17, MUTED_COL)
+
+    max_abs = max((abs(v) for _, v in tf_rows), default=1.0) or 1.0
+    zero_x = 460
+    max_bar = 250
+    c.d.line((zero_x, 220, zero_x, 700), fill=LINE_COL, width=2)
+
+    row_gap = 92
+    for i, (lbl, val) in enumerate(tf_rows):
+        ry = 236 + i * row_gap
+        col = UP_COL if val >= 0 else DOWN_COL
+        c.text(74, ry + 12, lbl, 22, INK_COL, 'bold')
+        bar_len = max(12, int(abs(val) / max_abs * max_bar))
+        if val >= 0:
+            c.d.rounded_rectangle((zero_x, ry + 4, zero_x + bar_len, ry + 48), radius=8, fill=col)
+            c.text(zero_x + bar_len + 14, ry + 12, f'{val:+.2f}%', 22, col, 'mono')
+        else:
+            c.d.rounded_rectangle((zero_x - bar_len, ry + 4, zero_x, ry + 48), radius=8, fill=col)
+            vstr = f'{val:+.2f}%'
+            vw = int(c.d.textlength(vstr, font=load_font(22, 'mono')))
+            c.text(max(225, zero_x - bar_len - 14 - vw), ry + 12, vstr, 22, col, 'mono')
+
+    # Right 40%: Clean 12h Price Sparkline + Takeaway Box
+    c.card((872, 108, 1396, 744), fill=PANEL_COL, outline=LINE_COL)
+    c.text(900, 132, '12-HOUR PRICE PATH', 20, SEC_COL, 'bold')
+    x0, x1, py0, py1 = 900, 1364, 190, 500
+    closes = [b.close for b in visible]
+    lo, hi = min(closes), max(closes)
+    span = hi - lo or max(abs(hi) * 0.001, 1e-6)
+    py = lambda v: py1 - (v - lo) / span * (py1 - py0)
+    pts = [(x0 + i * (x1 - x0) / max(1, len(closes) - 1), py(v)) for i, v in enumerate(closes)]
+
+    overlay = Image.new('RGBA', c.image.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    od.polygon([(pts[0][0], py1)] + pts + [(pts[-1][0], py1)], fill=hex_rgba(mood_col, 42))
+    c.image = Image.alpha_composite(c.image.convert('RGBA'), overlay).convert('RGB')
+    c.d = ImageDraw.Draw(c.image)
+    if len(pts) > 1:
+        c.d.line(pts, fill=mood_col, width=4)
+    ex, ey = pts[-1]
+    c.d.ellipse((ex - 7, ey - 7, ex + 7, ey + 7), fill=mood_col, outline=INK_COL, width=2)
+
+    # Simple plain-English summary card inside right panel
+    all_green = all(v > 0 for _, v in tf_rows)
+    all_red = all(v < 0 for _, v in tf_rows)
+    summary_title = 'ALL TIMEFRAMES GREEN' if all_green else 'ALL TIMEFRAMES RED' if all_red else 'MIXED TIMEFRAMES'
+    summary_col = UP_COL if all_green else DOWN_COL if all_red else ACCENT_COL
+    summary_desc = (
+        'Short-term and daily moves are aligned upward.' if all_green else
+        'Short-term and daily moves are aligned downward.' if all_red else
+        'Short-term action is pulling against the daily move.'
+    )
+    c.card((900, 536, 1368, 712), fill=CARD_BG, outline=summary_col)
+    c.text(924, 560, summary_title, 22, summary_col, 'bold')
+    c.wrap(924, 604, summary_desc, 420, 21, 3, INK_COL)
+
+    _draw_bottom_stats(c, m.get('rsi'), m.get('relative_volume'), a.get('vwap'), price)
+    c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · multi-timeframe check', 18, MUTED_COL)
+    return c.image
+
+
+# =====================================================================
+# FORMAT 6: WHERE MOST TRADING HAPPENED (HEAVIEST VOLUME ZONES)
+# =====================================================================
+def _render_volume_zones(snapshot, m, a, visible, tf_label, price, chg_24h, mood_col):
+    c = _init_canvas(mood_col)
+    _draw_header(c, snapshot, tf_label, 'BUSIEST PRICE ZONES', ACCENT_COL, price, chg_24h, mood_col)
+
+    c.card((44, 108, 1396, 744), fill=CARD_BG, outline=LINE_COL)
+    x0, x1, vx0, vx1, py0, py1 = 74, 880, 910, 1218, 168, 690
+    c.text(74, 126, 'PRICE CANDLES (LAST 48 BARS)', 18, MUTED_COL, 'bold')
+    c.text(910, 126, 'MOST TRADED PRICE LEVELS', 18, ACCENT_COL, 'bold')
+
+    lo = min(b.low for b in visible)
+    hi = max(b.high for b in visible)
+    span = hi - lo or max(abs(hi) * 0.001, 1e-6)
+    lo -= span * 0.06
+    hi += span * 0.06
+    py = lambda v: py1 - (v - lo) / (hi - lo) * (py1 - py0)
+    step = (x1 - x0) / len(visible)
+
+    # Distribute visible volume into 16 horizontal price buckets
+    bins = 16
+    bin_vol = [0.0] * bins
+    bstep = (hi - lo) / bins
+    for b in visible:
+        mid = (b.high + b.low + b.close) / 3.0
+        idx = max(0, min(bins - 1, int((mid - lo) / bstep)))
+        bin_vol[idx] += b.volume
+    poc_i = max(range(bins), key=lambda i: bin_vol[i])
+    poc_price = lo + (poc_i + 0.5) * bstep
+    max_bv = max(bin_vol) or 1.0
+
+    # Shaded gold band across the busiest zone
+    overlay = Image.new('RGBA', c.image.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    poc_y = py(poc_price)
+    od.rectangle((x0, max(py0, poc_y - 16), vx1, min(py1, poc_y + 16)), fill=hex_rgba(ACCENT_COL, 38))
+    c.image = Image.alpha_composite(c.image.convert('RGBA'), overlay).convert('RGB')
+    c.d = ImageDraw.Draw(c.image)
+
+    grid_ticks = []
+    for j in range(5):
+        gy = py0 + j * (py1 - py0) / 4
+        c.d.line((x0, gy, x1, gy), fill='#1A2538', width=1)
+        grid_ticks.append((gy, fmt_price(hi - j * (hi - lo) / 4)))
+
+    dashed_line(c.d, x0, poc_y, vx1, ACCENT_COL, dash=10, gap=6, width=2)
+
+    bh_w = max(5, int(step * 0.36))
+    for i, b in enumerate(visible):
+        cx = x0 + (i + 0.5) * step
+        col = UP_COL if b.close >= b.open else DOWN_COL
+        c.d.line((cx, py(b.high), cx, py(b.low)), fill=col, width=2)
+        top, bot = min(py(b.open), py(b.close)), max(py(b.open), py(b.close))
+        c.d.rounded_rectangle((cx - bh_w, top, cx + bh_w, max(top + 3, bot)), radius=2, fill=col)
+
+    # Horizontal volume-at-price bars on right
+    c.d.line((vx0 - 12, py0, vx0 - 12, py1), fill=LINE_COL, width=2)
+    bar_h = (py1 - py0) / bins
+    for i, bv in enumerate(bin_vol):
+        by_top = py1 - (i + 1) * bar_h + 3
+        by_bot = py1 - i * bar_h - 3
+        bw = max(6, int((bv / max_bv) * (vx1 - vx0 - 10)))
+        col = ACCENT_COL if i == poc_i else SEC_COL
+        c.d.rounded_rectangle((vx0, by_top, vx0 + bw, by_bot), radius=5, fill=col)
+
+    level_tags = [
+        (poc_y, 'TOP ' + fmt_price(poc_price), ACCENT_COL, '#071018'),
+        (py(price), fmt_price(price), mood_col, '#071018'),
+    ]
+    _place_axis_tags(c, vx1, py0, py1, grid_ticks, level_tags)
+    c.text(74, 704, f'Gold bar = Busiest trading price zone ({fmt_price(poc_price)}) where the most volume clustered', 17, MUTED_COL)
+
+    _draw_bottom_stats(c, m.get('rsi'), m.get('relative_volume'), a.get('vwap'), price)
+    c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · volume distribution by price', 18, MUTED_COL)
+    return c.image
+
+
+# =====================================================================
+# FORMAT 7: WHERE IS PRICE TODAY? (24H RANGE SLIDER + SPARKLINE)
+# =====================================================================
+def _render_range_meter(snapshot, m, a, cs, visible, tf_label, price, chg_24h, mood_col):
+    c = _init_canvas(mood_col)
+    _draw_header(c, snapshot, tf_label, '24H RANGE CHECK', SEC_COL, price, chg_24h, mood_col)
+
+    day_bars = cs[-96:] if len(cs) >= 96 else visible
+    day_lo = min(b.low for b in day_bars)
+    day_hi = max(b.high for b in day_bars)
+    day_span = day_hi - day_lo or max(abs(price) * 0.001, 1e-6)
+    pos_pct = max(0.0, min(100.0, (price - day_lo) / day_span * 100.0))
+    zone_txt = 'NEAR TODAY HIGH' if pos_pct >= 75 else 'NEAR TODAY LOW' if pos_pct <= 25 else 'MID-RANGE TODAY'
+    zone_col = UP_COL if pos_pct >= 75 else DOWN_COL if pos_pct <= 25 else ACCENT_COL
+
+    # Top Big 24h Range Slider Card
+    c.card((44, 108, 1396, 360), fill=PANEL_COL, outline=zone_col)
+    c.text(76, 132, 'WHERE IS PRICE INSIDE TODAY\'S 24H RANGE?', 22, INK_COL, 'bold')
+    z_w = int(c.d.textlength(zone_txt, font=load_font(20, 'bold'))) + 32
+    c.d.rounded_rectangle((1364 - z_w, 128, 1364, 166), radius=10, fill=CARD_BG, outline=zone_col, width=2)
+    c.text(1364 - z_w + 16, 136, zone_txt, 20, zone_col, 'bold')
+
+    # Giant slider track
+    tx0, tx1, ty = 76, 1364, 232
+    c.d.rounded_rectangle((tx0, ty, tx1, ty + 28), radius=14, fill='#1E293B')
+    fill_x = int(tx0 + (tx1 - tx0) * (pos_pct / 100.0))
+    c.d.rounded_rectangle((tx0, ty, max(tx0 + 28, fill_x), ty + 28), radius=14, fill=zone_col)
+    # Glowing marker pin
+    c.d.ellipse((fill_x - 16, ty - 2, fill_x + 16, ty + 30), fill=INK_COL, outline=zone_col, width=4)
+    pin_lbl = f'{pos_pct:.0f}% OF RANGE  ({fmt_price(price)})'
+    plw = int(c.d.textlength(pin_lbl, font=load_font(20, 'mono')))
+    c.text(int(max(tx0, min(tx1 - plw, fill_x - plw / 2))), ty - 38, pin_lbl, 20, INK_COL, 'mono')
+
+    c.text(tx0, ty + 46, '24H LOW  ' + fmt_price(day_lo), 22, DOWN_COL, 'mono')
+    hi_lbl = '24H HIGH  ' + fmt_price(day_hi)
+    c.text(tx1 - int(c.d.textlength(hi_lbl, font=load_font(22, 'mono'))), ty + 46, hi_lbl, 22, UP_COL, 'mono')
+    mid_lbl = f'24h Spread: {(day_hi - day_lo) / max(day_lo, 1e-6) * 100.0:.2f}%'
+    c.text(int((tx0 + tx1) / 2 - c.d.textlength(mid_lbl, font=load_font(20, 'mono')) / 2), ty + 48, mid_lbl, 20, MUTED_COL, 'mono')
+
+    # Bottom Card: Clean 24h Price Curve with High/Low Bands
+    c.card((44, 384, 1396, 744), fill=CARD_BG, outline=LINE_COL)
+    x0, x1, py0, py1 = 76, 1210, 428, 690
+    closes = [b.close for b in day_bars]
+    lo, hi = day_lo - day_span * 0.08, day_hi + day_span * 0.08
+    py = lambda v: py1 - (v - lo) / (hi - lo) * (py1 - py0)
+    pts = [(x0 + i * (x1 - x0) / max(1, len(closes) - 1), py(v)) for i, v in enumerate(closes)]
+
+    overlay = Image.new('RGBA', c.image.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    od.polygon([(pts[0][0], py1)] + pts + [(pts[-1][0], py1)], fill=hex_rgba(mood_col, 38))
+    c.image = Image.alpha_composite(c.image.convert('RGBA'), overlay).convert('RGB')
+    c.d = ImageDraw.Draw(c.image)
+
+    dashed_line(c.d, x0, py(day_hi), x1, UP_COL, dash=10, gap=6, width=2)
+    dashed_line(c.d, x0, py(day_lo), x1, DOWN_COL, dash=10, gap=6, width=2)
+    if len(pts) > 1:
+        c.d.line(pts, fill=mood_col, width=4)
+    ex, ey = pts[-1]
+    c.d.ellipse((ex - 7, ey - 7, ex + 7, ey + 7), fill=mood_col, outline=INK_COL, width=2)
+
+    level_tags = [
+        (py(day_hi), 'HI ' + fmt_price(day_hi), UP_COL, '#071018'),
+        (ey, fmt_price(price), ACCENT_COL, '#071018'),
+        (py(day_lo), 'LO ' + fmt_price(day_lo), DOWN_COL, INK_COL),
+    ]
+    _place_axis_tags(c, x1, py0, py1, [], level_tags)
+    c.text(76, 706, '24-hour closed-candle path between today\'s lowest and highest levels', 17, MUTED_COL)
+
+    _draw_bottom_stats(c, m.get('rsi'), m.get('relative_volume'), a.get('vwap'), price)
+    c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · 24h range check', 18, MUTED_COL)
+    return c.image
+
+
+# =====================================================================
+# FORMAT 8: BUYERS vs SELLERS (LAST 8 BIG CANDLES SPOTLIGHT)
+# =====================================================================
+def _render_candle_battle(snapshot, m, a, cs, tf_label, price, chg_24h, mood_col):
+    c = _init_canvas(mood_col)
+    recent = cs[-8:]
+    greens = sum(1 for b in recent if b.close >= b.open)
+    reds = len(recent) - greens
+    tag = f'BUYERS {greens}  vs  SELLERS {reds}'
+    tcol = UP_COL if greens > reds else DOWN_COL if reds > greens else ACCENT_COL
+    _draw_header(c, snapshot, tf_label, tag, tcol, price, chg_24h, mood_col)
+
+    c.card((44, 108, 1396, 744), fill=CARD_BG, outline=LINE_COL)
+    c.text(74, 130, f'LAST {len(recent)} CLOSED CANDLES  ·  CLOSE-UP BATTLE', 20, INK_COL, 'bold')
+    c.text(74, 162, 'Each candle shows % move and volume — gold volume bar = biggest trading burst', 17, MUTED_COL)
+
+    x0, x1, py0, py1, vy0, vy1 = 84, 1216, 224, 540, 578, 680
+    lo = min(b.low for b in recent)
+    hi = max(b.high for b in recent)
+    span = hi - lo or max(abs(price) * 0.001, 1e-6)
+    lo -= span * 0.14
+    hi += span * 0.14
+    py = lambda v: py1 - (v - lo) / (hi - lo) * (py1 - py0)
+    step = (x1 - x0) / len(recent)
+
+    grid_ticks = []
+    for j in range(4):
+        gy = py0 + j * (py1 - py0) / 3
+        c.d.line((x0, gy, x1, gy), fill='#1A2538', width=1)
+        grid_ticks.append((gy, fmt_price(hi - j * (hi - lo) / 3)))
+
+    vols = [b.volume for b in recent]
+    max_v = max(vols, default=1) or 1
+    peak_i = max(range(len(recent)), key=lambda i: recent[i].volume)
+    c.d.line((x0, vy0 - 12, x1, vy0 - 12), fill=LINE_COL, width=1)
+
+    for i, b in enumerate(recent):
+        cx = x0 + (i + 0.5) * step
+        col = UP_COL if b.close >= b.open else DOWN_COL
+        c.d.line((cx, py(b.high), cx, py(b.low)), fill=col, width=4)
+        top, bot = min(py(b.open), py(b.close)), max(py(b.open), py(b.close))
+        c.d.rounded_rectangle((cx - 26, top, cx + 26, max(top + 6, bot)), radius=5, fill=col)
+        # Candle % move label right above each candle
+        bpct = (b.close - b.open) / max(b.open, 1e-6) * 100.0
+        plbl = f'{bpct:+.2f}%'
+        pw = int(c.d.textlength(plbl, font=load_font(16, 'mono')))
+        c.text(int(cx - pw / 2), max(py0 - 24, py(b.high) - 26), plbl, 16, col, 'mono')
+        # Volume bar
+        vh = max(6, (b.volume / max_v) * (vy1 - vy0 - 12))
+        vcol = ACCENT_COL if i == peak_i else col
+        c.d.rounded_rectangle((cx - 24, vy1 - vh, cx + 24, vy1), radius=5, fill=vcol)
+        ts = datetime.fromtimestamp(b.end, timezone.utc).strftime('%H:%M')
+        tw = int(c.d.textlength(ts, font=load_font(16, 'mono')))
+        c.text(int(cx - tw / 2), 694, ts, 16, ACCENT_COL if i == peak_i else MUTED_COL, 'mono')
+
+    level_tags = [(py(price), fmt_price(price), ACCENT_COL, '#071018')]
+    _place_axis_tags(c, x1, py0, py1, grid_ticks, level_tags)
+    c.text(x1 + 14, vy0 + 36, 'Gold = Peak', 15, ACCENT_COL, 'mono')
+
+    _draw_bottom_stats(c, m.get('rsi'), m.get('relative_volume'), a.get('vwap'), price)
+    c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · last 8 candles close-up', 18, MUTED_COL)
     return c.image
 
 
@@ -612,23 +897,31 @@ def render(snapshot, m, directory, *, context):
     if finite(rv) and rv >= 2.5:
         hero_tag, hero_col = f'VOLUME SPIKE  {rv:.1f}x', ACCENT_COL
     elif finite(res_v) and price >= res_v * 0.992:
-        hero_tag, hero_col = 'TESTING RESISTANCE', UP_COL
+        hero_tag, hero_col = 'AT CEILING (RES)', UP_COL
     elif finite(sup_v) and price <= sup_v * 1.008:
-        hero_tag, hero_col = 'TESTING SUPPORT', DOWN_COL
+        hero_tag, hero_col = 'AT FLOOR (SUP)', DOWN_COL
     elif visible[-1].close > ema20[-1] > ema50[-1]:
-        hero_tag, hero_col = 'BULLISH STRUCTURE', UP_COL
+        hero_tag, hero_col = 'UPTREND', UP_COL
     elif visible[-1].close < ema20[-1] < ema50[-1]:
-        hero_tag, hero_col = 'BEARISH STRUCTURE', DOWN_COL
+        hero_tag, hero_col = 'DOWNTREND', DOWN_COL
     else:
-        hero_tag, hero_col = 'RANGE STRUCTURE', ACCENT_COL
+        hero_tag, hero_col = 'SIDEWAYS RANGE', ACCENT_COL
 
-    # Smart 4-format auto-rotation based on engine & available peer data
+    # Auto-rotate across all 8 layman-friendly pro formats!
     if context.get('peer_curves') and len(context['peer_curves']) >= 2:
         img = _render_versus_battle(snapshot, context, tf_label)
-    elif engine in (1, 6, 10, 20, 21):
-        img = _render_levels_radar(snapshot, m, a, cs, ema20, tf_label, hero_tag, hero_col, price, chg_24h, mood_col)
-    elif engine in (2, 4, 5, 7, 8, 14, 15, 16, 17, 19, 22, 23, 24, 25):
-        img = _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, hero_tag, hero_col, price, chg_24h, mood_col)
+    elif engine in (6, 10, 20, 21):
+        img = _render_levels_radar(snapshot, m, a, cs, ema20, tf_label, price, chg_24h, mood_col)
+    elif engine in (7, 14):
+        img = _render_timeframe_bars(snapshot, m, a, cs, visible, tf_label, price, chg_24h, mood_col)
+    elif engine in (1, 5):
+        img = _render_volume_zones(snapshot, m, a, visible, tf_label, price, chg_24h, mood_col)
+    elif engine in (8, 23):
+        img = _render_range_meter(snapshot, m, a, cs, visible, tf_label, price, chg_24h, mood_col)
+    elif engine in (15, 24):
+        img = _render_candle_battle(snapshot, m, a, cs, tf_label, price, chg_24h, mood_col)
+    elif engine in (2, 4, 16, 17, 19, 22, 25):
+        img = _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, price, chg_24h, mood_col)
     else:
         img = _render_hero_candles(snapshot, m, a, visible, ema20, ema50, tf_label, hero_tag, hero_col, price, chg_24h, mood_col)
 
