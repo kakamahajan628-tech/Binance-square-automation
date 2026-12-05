@@ -153,6 +153,7 @@ class BinanceProvider:
         if not isinstance(tickers, list):
             raise ProviderError('Invalid market discovery response')
         ranked = []
+        movers = []
         for ticker in tickers:
             base = eligible.get(ticker.get('symbol'))
             try:
@@ -161,8 +162,22 @@ class BinanceProvider:
                 continue
             if base and math.isfinite(volume) and volume >= min_quote_volume:
                 ranked.append((volume, base))
+                try:
+                    open_p = float(ticker.get('openPrice', 0))
+                    last_p = float(ticker.get('lastPrice', 0))
+                    if open_p > 0 and math.isfinite(open_p) and math.isfinite(last_p):
+                        pct = abs((last_p - open_p) / open_p) * 100.0
+                        if math.isfinite(pct):
+                            movers.append((pct, volume, base))
+                except (TypeError, ValueError):
+                    pass
         ranked.sort(reverse=True)
-        symbols = [base for _, base in ranked[:limit]]
+        movers.sort(reverse=True)
+        mover_slots = max(1, min(limit // 3, 35))
+        hot_symbols = [base for _, _, base in movers[:mover_slots]]
+        liquid_symbols = [base for _, base in ranked[:limit]]
+        # Keep BTC/ETH anchors, then hot 24h gainers/losers, then remaining liquid majors.
+        symbols = list(dict.fromkeys([s for s in ('BTC', 'ETH') if s in liquid_symbols] + hot_symbols + liquid_symbols))[:limit]
         if not symbols:
             raise ProviderError('No liquid spot symbols discovered')
         return symbols
