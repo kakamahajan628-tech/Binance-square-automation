@@ -43,6 +43,32 @@ class AIProvider(Protocol):
     async def generate(self, evidence: dict, article: bool=False) -> dict:
         ...
 
+def format_fact(key, value):
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, int) and not key.startswith('change_') and key not in ('rsi', 'relative_volume'):
+        return str(value)
+    v = float(value)
+    if key == 'rsi':
+        return f'{v:.1f}'
+    if key in ('relative_volume', 'funding_rate_percent', 'open_interest_change_1h') or key.startswith('change_'):
+        return f'{v:.2f}'
+    av = abs(v)
+    if av == 0:
+        return '0'
+    if av >= 1000:
+        return f'{v:.1f}'
+    if av >= 10:
+        return f'{v:.2f}'
+    if av >= 1:
+        return f'{v:.3f}'
+    if av >= 0.01:
+        return f'{v:.4f}'
+    if av >= 0.0001:
+        return f'{v:.6f}'
+    return f'{v:.8f}'.rstrip('0').rstrip('.')
+
+
 def facts(event):
     m = event['metrics']
     values = {key: value for key, value in m.items() if isinstance(value, (float, int))}
@@ -54,7 +80,7 @@ def facts(event):
                        'open_interest_base_units', 'open_interest_change_1h')
                        if derivatives.get(k) is not None})
     from .editorial_quality import display_facts
-    return display_facts({k: f'{v:.6g}' for k, v in values.items() if k != 'as_of'})
+    return display_facts({k: format_fact(k, v) for k, v in values.items() if k != 'as_of'})
 
 def fill_tokens(text, evidence):
 
