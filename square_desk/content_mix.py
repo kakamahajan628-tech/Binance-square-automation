@@ -192,7 +192,9 @@ def format_result(raw, evidence):
     boring = re.search(r'volume[- ]driven|volume (?:context|analysis|outlook)|market observations|heuristic|\banalysis$', proposed, re.I)
     if (10 <= len(proposed) <= 110 and not boring
             and title_key(proposed) not in brief.get('_prior_title_keys', ())):
-        title = proposed if '$' + evidence['symbol'] in proposed else '$' + evidence['symbol'] + ': ' + proposed
+        sym = evidence['symbol']
+        cleaned = re.sub(r'^\$?' + re.escape(sym) + r'\s*[:\-]\s*', '', proposed, flags=re.I).strip()
+        title = '$' + sym + ': ' + cleaned if '$' + sym not in cleaned else cleaned
     return {**raw, 'title': title, 'body': body, 'content_rendered_version': REVISION,
             'presentation_suffix': public_suffix}
 
