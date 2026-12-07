@@ -3,7 +3,7 @@ import re
 from .models import digest, stamp, utc
 
 REVISION = '2026-10-06-content-mix-1'
-DISCLAIMER = 'Probabilistic market research, not a recommendation or guaranteed return.'
+DISCLAIMER = 'Not financial advice · DYOR.'
 CYCLE = ('market_detective', 'meme_learn', 'multi_coin', 'myth_qa', 'psychology',
          'market_detective', 'meme_learn', 'risk_clinic', 'multi_coin', 'market_detective',
          'meme_learn', 'myth_qa', 'multi_coin', 'psychology', 'market_detective',
@@ -180,7 +180,7 @@ def format_result(raw, evidence):
         body = body[:match.start()] + body[match.end():]
     question = brief['question']
     body = body.replace(question, '').rstrip()
-    body = body.replace(DISCLAIMER, '').rstrip()
+    body = body.replace(DISCLAIMER, '').replace('Probabilistic market research, not a recommendation or guaranteed return.', '').rstrip()
     from .editorial_hooks import readable_opening
     body = readable_opening(body, evidence['symbol'])
     # A question-led post already invites reflection; do not append another
