@@ -88,6 +88,11 @@ def preview_instruction():
             'Keep all caveats, complete sentences, and the configured word count intact. ')
 
 def readable_opening(body, symbol):
-    # An evidence-bound cashtag, without another AI call or an invented hook.
+    # Ensure one clean $SYMBOL cashtag in the opening without duplicating "SYMBOL: SYMBOL".
+    body = re.sub(r'^(\$?' + re.escape(symbol) + r')\s*:\s*\$?' + re.escape(symbol) + r'\b', '$' + symbol, body, flags=re.I)
     first = re.split(r'(?<=[.!?])\s+|\n', body, maxsplit=1)[0]
-    return body if '$' + symbol in first else '$' + symbol + ': ' + body
+    if '$' + symbol in first:
+        return body
+    if re.match(r'^' + re.escape(symbol) + r'\b', body, flags=re.I):
+        return re.sub(r'^' + re.escape(symbol) + r'\b', '$' + symbol, body, count=1, flags=re.I)
+    return '$' + symbol + ' ' + body
