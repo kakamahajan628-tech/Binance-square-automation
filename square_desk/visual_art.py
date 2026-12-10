@@ -78,32 +78,41 @@ def choose(settings,store,draft,ident,day,chart_context):
     if percent<=50 and recent and recent['payload'].get('visual_mix',{}).get('kind')=='illustration':need=False
     if (draft.get('source')=='telegram_manual' or draft.get('campaign_id')
         or draft.get('risk')=='high' or event.get('category') in ('setup','shock')
-        or not concept or not need):
+        or not need):
         return chart_context
     title=draft.get('title','');topic=concept.get('topic','');body=draft.get('body','')[:1400]
     suffix=draft.get('presentation_suffix')
     if suffix and body.endswith(suffix):body=body[:-len(suffix)]
     candidates=[]
+    verified_all=[]
+    family=concept.get('family')
+    min_score=4 if concept else 1
     for asset in catalog():
-        if concept.get('family') not in asset['families']:continue
-        pattern=asset['pattern']
-        score=sum(weight*len(re.findall(pattern,text,re.I)) for text,weight in ((topic,5),(title,3),(body,1)))
-        if score<4:continue
         try:source(asset['id'],asset['sha256'])
         except (OSError,ValueError):continue
+        verified_all.append(asset)
+        if family and family not in asset['families']:continue
+        pattern=asset['pattern']
+        score=sum(weight*len(re.findall(pattern,text,re.I)) for text,weight in ((topic,5),(title,3),(body,1)))
+        if score<min_score:continue
         candidates.append((score,asset))
-    if not candidates:return chart_context
-    top=max(score for score,_ in candidates)
-    candidates=[a for score,a in candidates if score>=max(4,top*.6)]
+    if candidates:
+        top=max(score for score,_ in candidates)
+        candidates=[a for score,a in candidates if score>=max(min_score,top*.6)]
+    elif not concept and verified_all:
+        candidates=verified_all
+    else:
+        return chart_context
     counts=Counter(r['payload'].get('visual_mix',{}).get('asset_id') for r in rows)
     latest=next((r['payload'].get('visual_mix',{}).get('asset_id') for r in rows
         if r['payload'].get('visual_mix',{}).get('asset_id')),None)
     if len(candidates)>1:candidates=[a for a in candidates if a['id']!=latest] or candidates
-    seed=digest([day,event.get('event_key'),concept.get('id'),ordinal])
+    concept_id=concept.get('id') or 'content_mix'
+    seed=digest([day,event.get('event_key'),concept_id,ordinal])
     asset=min(candidates,key=lambda a:(counts[a['id']],digest([seed,a['id']])))
     marker.update(kind='illustration',asset_id=asset['id'])
     return {'renderer':VERSION,'asset_id':asset['id'],'asset_sha256':asset['sha256'],
-        'title':title,'symbol':event.get('symbol',''),'concept_id':concept['id'],
+        'title':title,'symbol':event.get('symbol',''),'concept_id':concept_id,
         'meaning':asset['meaning'],'caption':draft.get('body','').split('\n\n',1)[0][:800],
         'layout':int(seed[:2],16)%3,'font_pack':FONT_PACK}
 
