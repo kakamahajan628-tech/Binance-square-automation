@@ -865,6 +865,125 @@ def _render_candle_battle(snapshot, m, a, cs, tf_label, price, chg_24h, mood_col
     return c.image
 
 
+# =====================================================================
+# FORMAT 9: IF / THEN DECISION FLOWCHART DIAGRAM (BREAKOUT vs FLOOR)
+# =====================================================================
+def _render_decision_flowchart(snapshot, m, a, tf_label, price, chg_24h, mood_col):
+    c = _init_canvas(mood_col)
+    _draw_header(c, snapshot, tf_label, 'DECISION MAP', ACCENT_COL, price, chg_24h, mood_col)
+
+    res_v, sup_v = m.get('resistance'), m.get('support')
+    rv, rsi_val = m.get('relative_volume'), m.get('rsi')
+    res_txt = fmt_price(res_v) if finite(res_v) else 'Recent High'
+    sup_txt = fmt_price(sup_v) if finite(sup_v) else 'Recent Low'
+    d_res = f'{(res_v - price) / price * 100.0:+.1f}%' if finite(res_v) and price > 0 else ''
+    d_sup = f'{(sup_v - price) / price * 100.0:+.1f}%' if finite(sup_v) and price > 0 else ''
+
+    # Main diagram card
+    c.card((44, 108, 1396, 744), fill=CARD_BG, outline=LINE_COL)
+    c.text(76, 130, f'HOW TO READ ${snapshot.symbol} FROM HERE  ·  TWO KEY SCENARIOS', 20, MUTED_COL, 'bold')
+
+    # Left Node: Current Price Hub
+    c.card((82, 330, 444, 520), fill='#162033', outline=ACCENT_COL)
+    c.d.rounded_rectangle((82, 330, 94, 520), radius=4, fill=ACCENT_COL)
+    c.text(114, 352, 'STARTING POINT', 16, ACCENT_COL, 'bold')
+    c.text(114, 386, f'${snapshot.symbol} NOW', 24, MUTED_COL, 'bold')
+    c.text(114, 424, fmt_price(price), 44, INK_COL, 'mono')
+    c.text(114, 480, f'24h: {fmt_pct(chg_24h)}  ·  Vol: {rv:.1f}x' if finite(rv) else f'24h: {fmt_pct(chg_24h)}', 17, mood_col, 'mono')
+
+    # Branching connector lines + arrowheads (UP to Bullish box, DOWN to Bearish box)
+    # Upward elbow connector
+    c.d.line((444, 392, 535, 392, 535, 286, 616, 286), fill=UP_COL, width=4)
+    c.d.polygon([(628, 286), (608, 275), (608, 297)], fill=UP_COL)
+    # Downward elbow connector
+    c.d.line((444, 458, 535, 458, 535, 566, 616, 566), fill=DOWN_COL, width=4)
+    c.d.polygon([(628, 566), (608, 555), (608, 577)], fill=DOWN_COL)
+
+    # Top Branch: Bullish Scenario Card
+    c.card((632, 186, 1356, 396), fill=PANEL_COL, outline=UP_COL)
+    c.d.rounded_rectangle((658, 208, 868, 244), radius=8, fill=UP_COL)
+    c.text(674, 215, 'BULLISH SCENARIO', 18, '#071018', 'bold')
+    if d_res:
+        c.text(892, 215, f'Ceiling {d_res} away', 19, UP_COL, 'mono')
+    c.text(658, 260, f'IF price closes cleanly above {res_txt}', 28, INK_COL, 'bold')
+    c.wrap(658, 308, 'Watch for strong volume follow-through and a clean retest holding above the ceiling.', 668, 21, 2, MUTED_COL)
+
+    # Bottom Branch: Bearish Scenario Card
+    c.card((632, 466, 1356, 676), fill=PANEL_COL, outline=DOWN_COL)
+    c.d.rounded_rectangle((658, 488, 874, 524), radius=8, fill=DOWN_COL)
+    c.text(674, 495, 'BEARISH SCENARIO', 18, INK_COL, 'bold')
+    if d_sup:
+        c.text(898, 495, f'Floor {d_sup} away', 19, DOWN_COL, 'mono')
+    c.text(658, 540, f'IF price breaks below {sup_txt}', 28, INK_COL, 'bold')
+    c.wrap(658, 588, 'Watch for sellers stepping in on rising volume and whether buyers defend the next lower level.', 668, 21, 2, MUTED_COL)
+
+    # Center VS badge between branches
+    c.d.rounded_rectangle((492, 405, 578, 445), radius=10, fill='#0B121E', outline=LINE_COL, width=2)
+    c.text(516, 414, 'OR', 20, ACCENT_COL, 'bold')
+
+    _draw_bottom_stats(c, rsi_val, rv, a.get('vwap'), price)
+    c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · visual scenario map', 18, MUTED_COL)
+    return c.image
+
+
+# =====================================================================
+# FORMAT 10: 3-STEP LIVE TRADER CHECKLIST DIAGRAM
+# =====================================================================
+def _render_checklist_diagram(snapshot, m, a, visible, ema20, ema50, tf_label, price, chg_24h, mood_col):
+    c = _init_canvas(mood_col)
+    _draw_header(c, snapshot, tf_label, '3-STEP CHECKLIST', SEC_COL, price, chg_24h, mood_col)
+
+    rv, rsi_val = m.get('relative_volume'), m.get('rsi')
+    res_v, sup_v = m.get('resistance'), m.get('support')
+    trend_up = visible[-1].close > ema20[-1] > ema50[-1]
+    trend_dn = visible[-1].close < ema20[-1] < ema50[-1]
+
+    c.card((44, 108, 1396, 744), fill=CARD_BG, outline=LINE_COL)
+    c.text(76, 130, f'BEFORE TRADING ${snapshot.symbol}  ·  3 LIVE CHECKS AT A GLANCE', 21, ACCENT_COL, 'bold')
+
+    steps = [
+        (
+            '01', 'CHECK THE TREND',
+            'UPTREND' if trend_up else 'DOWNTREND' if trend_dn else 'SIDEWAYS',
+            UP_COL if trend_up else DOWN_COL if trend_dn else ACCENT_COL,
+            f'Price ({fmt_price(price)}) is ' + ('above both fast & slow averages.' if trend_up else 'below both averages.' if trend_dn else 'choppy between averages — patience pays.'),
+        ),
+        (
+            '02', 'CHECK TRADING VOLUME',
+            f'{rv:.1f}x SPIKE' if finite(rv) and rv >= 2.0 else f'{rv:.1f}x NORMAL' if finite(rv) else 'CHECKING',
+            ACCENT_COL if finite(rv) and rv >= 2.0 else SEC_COL,
+            'Heavy participation confirms real interest behind this move.' if finite(rv) and rv >= 2.0 else 'Moderate volume — watch for a volume burst before chasing.',
+        ),
+        (
+            '03', 'CHECK CEILING & FLOOR',
+            f'{fmt_price(sup_v)} — {fmt_price(res_v)}',
+            UP_COL if (chg_24h or 0) >= 0 else DOWN_COL,
+            f'Nearest floor sits at {fmt_price(sup_v)} and ceiling sits at {fmt_price(res_v)}. Always know your exit level first.',
+        ),
+    ]
+
+    for i, (num, title, status, col, desc) in enumerate(steps):
+        ry = 186 + i * 176
+        c.card((76, ry, 1364, ry + 150), fill=PANEL_COL, outline=col if i == 0 else LINE_COL)
+        # Step number circle/badge
+        c.d.rounded_rectangle((104, ry + 34, 186, ry + 116), radius=16, fill=col)
+        c.text(122, ry + 54, num, 34, '#071018', 'bold')
+        # Title & description
+        c.text(216, ry + 26, title, 26, INK_COL, 'bold')
+        c.wrap(216, ry + 68, desc, 740, 21, 2, MUTED_COL)
+        # Right status pill
+        sw = int(c.d.textlength(status, font=load_font(22, 'mono'))) + 36
+        c.d.rounded_rectangle((1334 - sw, ry + 48, 1334, ry + 100), radius=12, fill=CARD_BG, outline=col, width=2)
+        c.text(1334 - sw + 18, ry + 61, status, 22, col, 'mono')
+        # Vertical connector arrow to next step
+        if i < 2:
+            c.d.line((145, ry + 150, 145, ry + 176), fill=LINE_COL, width=3)
+
+    _draw_bottom_stats(c, rsi_val, rv, a.get('vwap'), price)
+    c.text(46, 860, f'{snapshot.source} spot · {snapshot.symbol}/{snapshot.quote} · 3-step live checklist', 18, MUTED_COL)
+    return c.image
+
+
 def render(snapshot, m, directory, *, context):
     if context.get('renderer') != VERSION or context.get('font_pack') != FONT_PACK:
         raise ValueError('Versioned chart resources unavailable')
@@ -907,10 +1026,14 @@ def render(snapshot, m, directory, *, context):
     else:
         hero_tag, hero_col = 'SIDEWAYS RANGE', ACCENT_COL
 
-    # Auto-rotate across all 8 layman-friendly pro formats!
+    # Auto-rotate across all 10 layman-friendly Pro Chart & Visual Diagram formats!
     if context.get('peer_curves') and len(context['peer_curves']) >= 2:
         img = _render_versus_battle(snapshot, context, tf_label)
-    elif engine in (6, 10, 20, 21):
+    elif engine in (19, 21):
+        img = _render_decision_flowchart(snapshot, m, a, tf_label, price, chg_24h, mood_col)
+    elif engine in (16, 17, 22):
+        img = _render_checklist_diagram(snapshot, m, a, visible, ema20, ema50, tf_label, price, chg_24h, mood_col)
+    elif engine in (6, 10, 20):
         img = _render_levels_radar(snapshot, m, a, cs, ema20, tf_label, price, chg_24h, mood_col)
     elif engine in (7, 14):
         img = _render_timeframe_bars(snapshot, m, a, cs, visible, tf_label, price, chg_24h, mood_col)
@@ -920,7 +1043,7 @@ def render(snapshot, m, directory, *, context):
         img = _render_range_meter(snapshot, m, a, cs, visible, tf_label, price, chg_24h, mood_col)
     elif engine in (15, 24):
         img = _render_candle_battle(snapshot, m, a, cs, tf_label, price, chg_24h, mood_col)
-    elif engine in (2, 4, 16, 17, 19, 22, 25):
+    elif engine in (2, 4, 25):
         img = _render_momentum_pulse(snapshot, m, a, visible, ema20, ema50, tf_label, price, chg_24h, mood_col)
     else:
         img = _render_hero_candles(snapshot, m, a, visible, ema20, ema50, tf_label, hero_tag, hero_col, price, chg_24h, mood_col)
