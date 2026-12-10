@@ -110,7 +110,8 @@ def choose(settings,store,draft,ident,day,chart_context):
 
 def render(snapshot,metrics,directory,*,context):
     from PIL import ImageOps
-    from .visual_design import Canvas,save
+    from .visual_design import Canvas,font as load_font,save
+    from .institutional_v32 import fmt_price,gradient_bg
     if context.get('renderer')!=VERSION or context.get('font_pack')!=FONT_PACK:
         raise ValueError('Artwork resources unavailable')
     if type(context.get('layout',0)) is not int or context.get('layout',0) not in (0,1,2):
@@ -119,27 +120,63 @@ def render(snapshot,metrics,directory,*,context):
     symbol=context.get('symbol','')
     if symbol!=snapshot.symbol or not re.fullmatch(r'[A-Z0-9]{2,12}',symbol):
         raise ValueError('Artwork asset mismatch')
-    c=Canvas();c.image.paste('#F6F1E7',(0,0,1440,900));c.ink='#18323C';c.muted='#5B7179';c.panel='#E8E6DC';c.line='#CED8D2'
-    layout=context.get('layout',0);right=layout==1
-    image_box=(780,65,1380,790) if right else (45,65,645,790)
-    tx=55 if right else 710;tw=660
-    if layout==2:image_box=(70,240,560,795);tx=640;tw=730
+
+    accent='#F0B90B'; up='#00D98B'; sec='#38BDF8'; line='#223047'; panel='#111824'; ink='#F8FAFC'; muted='#94A3B8'
+    c=Canvas(palette=('#080C14',panel,line,up,'#FF4D6A',accent,sec))
+    c.image=gradient_bg(1440,900,'#0C1322','#060910',accent,glow_center=(1120,160),glow_radius=620)
+    c.d=ImageDraw.Draw(c.image)
+    c.d.rectangle((0,0,1440,6),fill=accent)
+
+    layout=context.get('layout',0)
+    right=(layout!=0)
+    art_card=(820,84,1388,780) if right else (52,84,620,780)
+    tx=56 if right else 670
+    tw=716
+
+    # Framed dark artwork container with rounded corners
+    c.card(art_card,fill='#141D2E',outline=line)
     with Image.open(io.BytesIO(data)) as original:
         if original.format!='PNG' or original.width>800 or original.height>900:
             raise ValueError('Bundled artwork format invalid')
-        x0,y0,x1,y1=image_box
-        art=ImageOps.contain(original.convert('RGB'),(x1-x0,y1-y0),Image.Resampling.LANCZOS)
-        c.image.paste(art,(x0+(x1-x0-art.width)//2,y0+(y1-y0-art.height)//2));art.close()
+        x0,y0,x1,y1=art_card
+        pad=26
+        art=ImageOps.contain(original.convert('RGB'),(x1-x0-pad*2,y1-y0-pad*2),Image.Resampling.LANCZOS)
+        # Apply rounded mask to artwork so it sits cleanly inside dark card
+        mask=Image.new('L',art.size,0)
+        ImageDraw.Draw(mask).rounded_rectangle((0,0,art.width,art.height),radius=18,fill=255)
+        c.image.paste(art,(x0+(x1-x0-art.width)//2,y0+(y1-y0-art.height)//2),mask)
+        art.close()
     c.d=ImageDraw.Draw(c.image)
-    c.text(45 if layout==2 else tx,50 if layout==2 else 65,'$'+symbol,32,'#267E7B','bold')
-    title=str(context.get('title','')).replace('$'+symbol+':','').strip()
-    end=c.wrap(45 if layout==2 else tx,108 if layout==2 else 130,title,1330 if layout==2 else tw,45,2 if layout==2 else 5,role='bold')
-    caption=context.get('caption') or context.get('meaning','A concept to examine')
-    if caption.strip().casefold()==title.strip().casefold():caption='A question about process, evidence and uncertainty.'
-    c.wrap(tx,320 if layout==2 else max(390,end+22),caption,tw,27,4 if layout==2 else 3,color=c.muted)
-    c.pill(tx,570,310,'Recorded close',f"{metrics['price']:.6g}",'#267E7B')
+
+    # Top badge: $SYMBOL + TRADER INSIGHT pill
+    t_str='$'+symbol
+    c.text(tx,84,t_str,52,ink,'bold')
+    t_w=int(c.d.textlength(t_str,font=load_font(52,'bold')))
+    badge='TRADER INSIGHT'
+    b_w=int(c.d.textlength(badge,font=load_font(18,'bold')))+32
+    c.d.rounded_rectangle((tx+t_w+20,96,tx+t_w+20+b_w,132),radius=10,fill='#162033',outline=accent,width=2)
+    c.text(tx+t_w+36,104,badge,18,accent,'bold')
+
+    # Clean Title (strip duplicate $SYMBOL prefix)
+    title=re.sub(r'^\$?'+re.escape(symbol)+r'\s*[:\-]\s*','',str(context.get('title','')),flags=re.I).strip() or 'Key Market Lesson'
+    end_y=c.wrap(tx,172,title,tw,44,4,ink,'bold')
+
+    # Crisp takeaway caption
+    caption=str(context.get('caption') or context.get('meaning','Read the chart before reacting to the noise.')).strip()
+    if caption.casefold()==title.casefold():
+        caption='Focus on key levels, volume, and clear risk rules.'
+    c.wrap(tx,max(360,end_y+26),caption,tw,25,4,muted)
+
+    # 2 Clean Live KPI Pills (no ugly .6g scientific notation!)
     rv=metrics.get('relative_volume')
-    c.pill(tx+330,570,310,'Relative volume',f'{rv:.6g}x' if type(rv) in (float,int) else 'N/A','#267E7B')
-    c.wrap(tx,680,'A visual analogy, not a statement about traders, an outcome or a live market chart.',tw,24,3,color=c.muted)
-    c.text(45,840,'Concept illustration · '+snapshot.source+' spot observation · '+snapshot.quote,22,c.muted)
-    return save(c.image,directory)
+    rv_txt=f'{float(rv):.1f}x' if type(rv) in (float,int) and math.isfinite(rv) else 'N/A'
+    c.card((tx,644,tx+340,740),fill=panel,outline=up)
+    c.text(tx+20,660,'PRICE NOW',15,muted,'bold')
+    c.text(tx+20,688,fmt_price(metrics.get('price')),30,up,'mono')
+
+    c.card((tx+366,644,tx+706,740),fill=panel,outline=accent if type(rv) in (float,int) and rv>=2 else line)
+    c.text(tx+386,660,'TRADING VOLUME',15,muted,'bold')
+    c.text(tx+386,688,rv_txt,30,accent if type(rv) in (float,int) and rv>=2 else ink,'mono')
+
+    c.text(52,838,f'{snapshot.source} spot · ${symbol}/{snapshot.quote} · visual concept card',19,muted)
+    return save(c.image,directory,colors=256)
