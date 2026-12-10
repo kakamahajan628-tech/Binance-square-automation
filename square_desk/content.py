@@ -83,13 +83,23 @@ def facts(event):
     return display_facts({k: format_fact(k, v) for k, v in values.items() if k != 'as_of'})
 
 def fill_tokens(text, evidence):
+    facts_map = evidence.get('facts', {})
+    # Auto-heal accidental single-brace placeholders like {support} -> {{support}}
+    text = re.sub(
+        r'(?<!\{)\{([a-zA-Z_][a-zA-Z0-9_]*)\}(?!\})',
+        lambda m: '{{' + m.group(1) + '}}' if m.group(1) in facts_map else m.group(0),
+        text,
+    )
 
     def replace(match):
         key = match.group(1)
-        if key not in evidence['facts']:
+        if key not in facts_map:
             raise ValueError('Unknown fact token')
-        return evidence['facts'][key]
-    return re.sub('\\{\\{([a-zA-Z0-9_]+)\\}\\}', replace, text)
+        return facts_map[key]
+    rendered = re.sub('\\{\\{([a-zA-Z0-9_]+)\\}\\}', replace, text)
+    if re.search(r'\{[a-zA-Z_][a-zA-Z0-9_]*\}', rendered):
+        raise ValueError('Unknown fact token')
+    return rendered
 
 def evidence_footer(evidence):
     if not all((evidence.get(k) for k in ('symbol', 'source', 'timestamp'))):
@@ -526,11 +536,12 @@ class CompatibleAI:
             if editorial_errors:
                 raise _EditorialDraftError(editorial_errors)
             for key in ('title', 'body'):
-                raw[key] = raw[key].replace('{{source}}', evidence['source']).replace('{{timestamp}}', evidence['timestamp'])
+                raw[key] = raw[key].replace('{{source}}', evidence['source']).replace('{source}', evidence['source'])
+                raw[key] = raw[key].replace('{{timestamp}}', evidence['timestamp']).replace('{timestamp}', evidence['timestamp'])
                 if evidence.get('symbol'):
-                    raw[key] = raw[key].replace('{{ticker}}', '$' + evidence['symbol'])
+                    raw[key] = raw[key].replace('{{ticker}}', '$' + evidence['symbol']).replace('{ticker}', '$' + evidence['symbol'])
                 for token_name, ticker_value in evidence.get('tickers', {}).items():
-                    raw[key] = raw[key].replace('{{' + token_name + '}}', ticker_value)
+                    raw[key] = raw[key].replace('{{' + token_name + '}}', ticker_value).replace('{' + token_name + '}', ticker_value)
                 try:
                     raw[key] = fill_tokens(raw[key], evidence)
                 except ValueError as error:
@@ -619,7 +630,7 @@ class FactChecker:
         claim_text = text.replace('Probabilistic market research, not a recommendation or guaranteed return.', '')
         if self.BANNED.search(claim_text):
             reasons.append('Prohibited promotion or unsupported profit language')
-        if '—' in text or '{{' in text or len(draft['title']) > 180:
+        if '—' in text or '{{' in text or re.search(r'\{[a-zA-Z_][a-zA-Z0-9_]*\}', text) or len(draft['title']) > 180:
             reasons.append('Invalid formatting')
         if any((ord(ch) < 32 and ch not in '\n\t\r' for ch in text)):
             reasons.append('Control characters are not permitted')
