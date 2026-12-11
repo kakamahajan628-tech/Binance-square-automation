@@ -46,7 +46,7 @@ class AIProvider(Protocol):
 def format_fact(key, value):
     if isinstance(value, bool):
         return str(value)
-    if isinstance(value, int) and not key.startswith('change_') and key not in ('rsi', 'relative_volume'):
+    if isinstance(value, int) and not key.startswith('change_') and key not in ('rsi', 'relative_volume', 'quote_volume_24h'):
         return str(value)
     v = float(value)
     if key == 'rsi':
@@ -54,6 +54,14 @@ def format_fact(key, value):
     if key in ('relative_volume', 'funding_rate_percent', 'open_interest_change_1h') or key.startswith('change_'):
         return f'{v:.2f}'
     av = abs(v)
+    if key == 'quote_volume_24h':
+        if av >= 1_000_000_000:
+            return f'{v / 1_000_000_000:.2f}B'
+        if av >= 1_000_000:
+            return f'{v / 1_000_000:.1f}M'
+        if av >= 1_000:
+            return f'{v / 1_000:.0f}K'
+        return f'{v:.0f}'
     if av == 0:
         return '0'
     if av >= 1000:
