@@ -431,11 +431,50 @@ class Desk:
                 raise ImageFailure('evidence_missing', 'Exact chart evidence unavailable; regenerate draft')
         from .chart_alignment import for_draft
         context = for_draft(p) if event else None
-        if event and p.get('editorial_concept'):
-            from .institutional_views import enrich
-            context = enrich(self.db,p,context,self.s)
+        if event:
             from .visual_design import FONT_PACK
-            context.update(renderer='institutional-v32-1',font_pack=FONT_PACK)
+            if p.get('editorial_concept'):
+                from .institutional_views import enrich
+                context = enrich(self.db, p, context, self.s)
+            else:
+                # Rotate across all 10 layman-friendly Pro Chart & Visual Diagram formats
+                # even when DESK_EDITORIAL_ROTATION=false.
+                v32_pool = (3, 19, 10, 16, 7, 1, 8, 15, 2, 11)
+                seed_val = int(digest([day, ident, event.get('symbol', ''), event.get('as_of', 0)])[:8], 16)
+                engine_id = v32_pool[seed_val % len(v32_pool)]
+                context.update(
+                    engine=engine_id,
+                    palette=1,
+                    changes=event.get('changes', {}),
+                )
+                if p.get('content_style') == 'multi_coin':
+                    from .content_mix import valid_provenance
+                    if valid_provenance(p):
+                        m = event['metrics']
+                        as_of = event['as_of']
+                        primary = snapshot_row(self.db, digest([m['source'], event['symbol'], 900, as_of]))
+                        if primary:
+                            ends = [x['end'] for x in primary['payload']['candles'][-48:]]
+                            curves = []
+                            for peer in p['internal_evidence'].get('related', [])[:2]:
+                                row = snapshot_row(self.db, digest([m['source'], peer['symbol'], 900, as_of]))
+                                if not row:
+                                    continue
+                                try:
+                                    from .models import Snapshot
+                                    snap = Snapshot.read(row['payload'])
+                                    snap.validate(as_of + 1, self.s.candle_max_age)
+                                except (KeyError, ValueError, TypeError):
+                                    continue
+                                if snap.source != m['source'] or snap.quote != m['quote'] or snap.interval != 900:
+                                    continue
+                                if [x.end for x in snap.candles[-48:]] != ends:
+                                    continue
+                                closes = [x.close for x in snap.candles[-48:]]
+                                curves.append({'symbol': snap.symbol, 'indexed': [x / closes[0] * 100 for x in closes], 'snapshot_digest': digest(row['payload'])})
+                            if len(curves) == 2:
+                                context['peer_curves'] = curves
+            context.update(renderer='institutional-v32-1', font_pack=FONT_PACK)
         if automatic and event and self.s.illustration_share_percent:
             from .visual_art import choose
             context = choose(self.s,self.db,p,ident,day,context)
