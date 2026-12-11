@@ -1,3 +1,4 @@
+import os
 """Public market adapters with source provenance, cooldowns, and strict freshness."""
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -141,6 +142,11 @@ class BinanceProvider:
             raise ProviderError('Missing official market metadata')
         self.metadata = metadata
         stable = {'USDT', 'USDC', 'FDUSD', 'TUSD', 'DAI', 'USDP', 'BUSD', 'USD1', 'USDE', 'EUR', 'AEUR', 'EURI'}
+        excluded = {'SOXLB', 'NVDAB', 'TSLAB', 'COINB', 'AAPLB', 'AMZNB', 'MSFTB', 'METAB', 'GOOGLB', 'QQQB', 'SPYB', 'MSTRB', 'PLTRB'}
+        extra_ex = os.getenv('DESK_EXCLUDE_SYMBOLS', '')
+        if extra_ex:
+            excluded |= {s.strip().upper() for s in extra_ex.split(',') if s.strip()}
+        stable = stable | excluded
         eligible = {}
         for pair in metadata.get('symbols', []):
             base = pair.get('baseAsset', '')
