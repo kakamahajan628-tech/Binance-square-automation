@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import logging
+import os
 import math
 import re
 import sqlite3
@@ -28,9 +29,39 @@ UNCERTAIN = 'manual_uncertain'
 REVIEW = 'manual_review'
 WAITING = 'manual_waiting_text'
 CANCELLED = 'manual_cancelled'
-PROTECTED = (WAITING, QUEUED, MEDIA, SENDING, UNCERTAIN, REVIEW)
+MEME_BANK = 'meme_bank'
+PROTECTED = (WAITING, QUEUED, MEDIA, SENDING, UNCERTAIN, REVIEW, MEME_BANK)
 COUNTED = (MEDIA, SENDING, PUBLISHED, UNCERTAIN)
-COMMANDS = {'/manual', '/manual_status', '/manual_queue', '/manual_preview', '/manual_cancel', '/manual_retry', '/manual_reconcile'}
+MEME_COMMANDS = {'/meme_add', '/meme_done', '/meme_bank', '/meme_now', '/meme_cap', '/meme_clear'}
+COMMANDS = {'/manual', '/manual_status', '/manual_queue', '/manual_preview', '/manual_cancel', '/manual_retry', '/manual_reconcile'} | MEME_COMMANDS
+
+MEME_CAPTIONS = (
+    'Bought the dip. The dip kept dipping. 💀 ${sym} #CryptoMemes #BinanceSquare',
+    'Sold too early. Watching the green candle now. 😭 ${sym} #CryptoMemes #BinanceSquare',
+    'Waiting for ${sym} to break out like... 👀 #CryptoMemes #BinanceSquare',
+    'One green candle and I am retired again. 🚀 ${sym} #CryptoMemes #BinanceSquare',
+    'Checking ${sym} chart at 3 AM again. 🤡 #CryptoMemes #BinanceSquare',
+    'Me waiting for a clean ${sym} retest vs clicking buy. 😅 #CryptoMemes #BinanceSquare',
+    '${sym} dips 2% and suddenly everyone is a macro analyst. 😂 #CryptoMemes #BinanceSquare',
+    'Holding ${sym} through volatility builds character. 💎 #CryptoMemes #BinanceSquare',
+    'Next move for ${sym}: breakout or fakeout? 👇 #CryptoMemes #BinanceSquare',
+    'My stop loss getting hunted by 1 cent on ${sym}. 💀 #CryptoMemes #BinanceSquare',
+    'Just one more candle before sleep. ${sym} 🫠 #CryptoMemes #BinanceSquare',
+    'When ${sym} finally pumps the second you close your position. 😭 #CryptoMemes #BinanceSquare',
+    'Portfolio down, memes up. Stay strong ${sym} fam. 💪 #CryptoMemes #BinanceSquare',
+    'Technical analysis vs one random ${sym} whale candle. 🐋 #CryptoMemes #BinanceSquare',
+    'Buying ${sym} at resistance like a true legend. 🤡 #CryptoMemes #BinanceSquare',
+    '${sym} traders checking charts every 30 seconds. 📱 #CryptoMemes #BinanceSquare',
+    'Panic sold the bottom again? Classic ${sym} moment. 😂 #CryptoMemes #BinanceSquare',
+    'Every trader has two moods watching ${sym}. 👀 #CryptoMemes #BinanceSquare',
+    'When you said long-term holder after buying the ${sym} top. 💀 #CryptoMemes #BinanceSquare',
+    '${sym} moving sideways all day until you look away. 😤 #CryptoMemes #BinanceSquare',
+    'Zoom out on ${sym}, breathe, repeat. 🧘 #CryptoMemes #BinanceSquare',
+    'That feeling when ${sym} actually hits your level. 🎯 #CryptoMemes #BinanceSquare',
+    'Spot traders sleeping peacefully while ${sym} wicks both sides. 😴 #CryptoMemes #BinanceSquare',
+    'No sleep, just ${sym} candles and coffee. ☕ #CryptoMemes #BinanceSquare',
+)
+MEME_FALLBACK_COINS = ('BTC', 'ETH', 'SOL', 'PEPE', 'DOGE', 'XRP', 'BNB', 'SUI', 'NEAR', 'AVAX')
 
 def message_text(message):
     text = message.get('text')
@@ -164,8 +195,8 @@ class ManualPosts:
             return pending.get('until', 0) > utc()
         return False
 
-    def _photo(self, message):
-        if message.get('media_group_id'):
+    def _photo(self, message, allow_album=False):
+        if message.get('media_group_id') and not allow_album:
             raise ValueError('Send one image per manual post, not an album')
         if isinstance(message.get('photo'), list) and message['photo']:
             photo = max(message['photo'], key=lambda p: p.get('width', 0) * p.get('height', 0))
@@ -194,6 +225,195 @@ class ManualPosts:
         self.kick()
         return 'Manual post ' + row['id'] + ' accepted. Your text + image will publish directly when controls allow. Separate cap: 10/day; automatic queue unchanged.'
 
+    def _meme_cap(self):
+        saved = self.db.state('meme_daily_cap', None)
+        if isinstance(saved, int) and 0 <= saved <= 6:
+            return saved
+        try:
+            return max(0, min(6, int(os.getenv('DESK_MEME_DAILY_CAP', '3'))))
+        except ValueError:
+            return 3
+
+    def _meme_gap(self):
+        try:
+            return max(1800, min(43200, int(os.getenv('DESK_MEME_GAP_SECONDS', '9000'))))
+        except ValueError:
+            return 9000
+
+    def _meme_hours(self):
+        raw = os.getenv('DESK_MEME_HOURS', '9,10,11,12,13,14,15,16,17,18,19')
+        hours = set()
+        for part in raw.split(','):
+            part = part.strip()
+            if part.isdigit() and 0 <= int(part) <= 23:
+                hours.add(int(part))
+        return hours or {9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19}
+
+    def _pick_meme_symbol(self):
+        recent = self.db.state('meme_recent_symbols', [])
+        if not isinstance(recent, list):
+            recent = []
+        pool = []
+        uni = getattr(self.desk, 'universe', None) or []
+        for sym in uni[:20]:
+            if isinstance(sym, str) and sym.isalpha() and 2 <= len(sym) <= 8 and sym not in pool:
+                pool.append(sym)
+        for sym in MEME_FALLBACK_COINS:
+            if sym not in pool:
+                pool.append(sym)
+        fresh = [s for s in pool if s not in recent[-4:]] or pool
+        sym = fresh[0]
+        self.db.set('meme_recent_symbols', (recent + [sym])[-6:])
+        return sym
+
+    def _build_meme_caption(self, custom_caption=''):
+        sym = self._pick_meme_symbol()
+        text = (custom_caption or '').strip()
+        if text:
+            if '$' not in text:
+                text = f'{text} ${sym}'
+            if '#' not in text:
+                text = f'{text} #CryptoMemes #BinanceSquare'
+            return aligned_text(text, self.s)
+        idx = self.db.state('meme_caption_idx', 0)
+        if not isinstance(idx, int):
+            idx = 0
+        template = MEME_CAPTIONS[idx % len(MEME_CAPTIONS)]
+        self.db.set('meme_caption_idx', idx + 1)
+        return aligned_text(template.replace('${sym}', '$' + sym), self.s)
+
+    def _add_to_meme_bank(self, message, sender, custom_caption=''):
+        photo = self._photo(message, allow_album=True)
+        if custom_caption:
+            aligned_text(custom_caption, self.s)
+        fingerprint = 'telegram-meme:' + str(sender) + ':' + str(photo['message_id'])
+        try:
+            with self.db.transaction():
+                old = self.db.conn.execute('SELECT id FROM entities WHERE kind=? AND fingerprint=?', (KIND, fingerprint)).fetchone()
+                if old:
+                    return 'This meme is already in your Meme Bank.'
+                ident = self.db.insert(
+                    KIND,
+                    {**photo, 'sender': sender, 'custom_caption': custom_caption.strip(), 'added_at': utc(), 'meme_bank': True},
+                    MEME_BANK,
+                    fingerprint=fingerprint,
+                )
+        except sqlite3.IntegrityError:
+            return 'This meme is already in your Meme Bank.'
+        self.has_items = True
+        self.kick()
+        total = self.db.count(KIND, [MEME_BANK])
+        cap = self._meme_cap()
+        return f'Meme {ident} saved to Meme Bank! Total waiting: {total} (auto-posts {cap}/day during peak hours). Send more or /meme_done.'
+
+    def _promote_meme(self, force=False):
+        now = utc()
+        day = self.day()
+        cap = self._meme_cap()
+        if not force:
+            if cap <= 0:
+                return None
+            local_hour = datetime.fromtimestamp(now, ZoneInfo(self.s.timezone)).hour
+            if local_hour not in self._meme_hours():
+                return None
+            if self.db.budget_used(day, 'meme_bank_posts') >= cap:
+                return None
+            last_meme = self.db.state('meme_last_promoted_at', 0)
+            if isinstance(last_meme, (int, float)) and now - last_meme < self._meme_gap():
+                return None
+            last_pub = self.db.state('last_publication', {})
+            last_auto = last_pub.get('at', 0) if isinstance(last_pub, dict) else 0
+            if isinstance(last_auto, (int, float)) and now - last_auto < 1200:
+                return None
+            if self.automatic_due():
+                return None
+        if self.db.budget_used(day, 'manual_posts') >= CAP:
+            return None
+        bank_rows = list(reversed(self.db.list(KIND, [MEME_BANK], limit=50)))
+        if not bank_rows:
+            return None
+        row = bank_rows[0]
+        if not force and self.gate(row):
+            return None
+        with self.db.transaction():
+            current = self.db.get(row['id'])
+            if not current or current['status'] != MEME_BANK:
+                return None
+            body = self._build_meme_caption(current['payload'].get('custom_caption', ''))
+            self.reserve(day)
+            used_memes = self.db.budget_used(day, 'meme_bank_posts')
+            self.db.conn.execute('INSERT INTO budgets VALUES (?,?,?) ON CONFLICT(day,category) DO UPDATE SET used=excluded.used', (day, 'meme_bank_posts', used_memes + 1))
+            p = current['payload']
+            p.update(
+                title='',
+                body=body,
+                original_text=body,
+                manual_budget_day=day,
+                authorized_at=now,
+                reserved_at=now,
+                source='telegram_manual',
+                image_origin='user_supplied',
+                meme_promoted_at=now,
+            )
+            self.db.update(row['id'], status=QUEUED, payload=p)
+            self.db.set('meme_last_promoted_at', now)
+        self.has_items = True
+        self.kick()
+        return {'id': row['id'], 'body': body}
+
+    def _meme_command(self, name, arg, sender, message):
+        if name == '/meme_done':
+            self.db.set('meme_armed:' + str(sender), 0)
+            total = self.db.count(KIND, [MEME_BANK])
+            return f'Meme upload mode closed. {total} memes waiting in bank ({self._meme_cap()}/day auto-post).'
+        if name == '/meme_bank':
+            total = self.db.count(KIND, [MEME_BANK])
+            today_used = self.db.budget_used(self.day(), 'meme_bank_posts')
+            cap = self._meme_cap()
+            gap_h = round(self._meme_gap() / 3600, 1)
+            armed = self.db.state('meme_armed:' + str(sender), 0) > utc()
+            return (
+                'Meme Bank status:\n'
+                f'- Waiting in bank: {total}\n'
+                f'- Posted today: {today_used}/{cap}\n'
+                f'- Spacing: {gap_h}h (9 AM - 7 PM IST)\n'
+                f'- Upload mode: {"ON" if armed else "OFF"}\n'
+                'Commands: /meme_add, /meme_done, /meme_now, /meme_cap N, /meme_clear'
+            )
+        if name == '/meme_cap':
+            if not arg.strip().isdigit() or not 0 <= int(arg.strip()) <= 6:
+                raise ValueError('Use /meme_cap 0 to 6 (e.g. /meme_cap 3)')
+            val = int(arg.strip())
+            self.db.set('meme_daily_cap', val)
+            return f'Meme Bank daily cap set to {val}/day.'
+        if name == '/meme_now':
+            promoted = self._promote_meme(force=True)
+            if not promoted:
+                return 'Meme Bank is empty (or daily manual cap 10/10 reached). Send /meme_add first.'
+            return f"Meme {promoted['id']} queued to publish now:\n{promoted['body']}"
+        if name == '/meme_clear':
+            rows = self.db.list(KIND, [MEME_BANK], limit=200)
+            with self.db.transaction():
+                for r in rows:
+                    self.db.update(r['id'], status=CANCELLED)
+            return f'Cleared {len(rows)} waiting memes from Meme Bank.'
+        if name == '/meme_add':
+            picture = message if message.get('photo') or message.get('document') else None
+            reply = message.get('reply_to_message', {})
+            if picture is None and (reply.get('photo') or reply.get('document')):
+                picture = reply
+            if picture is not None:
+                return self._add_to_meme_bank(picture, sender, custom_caption=arg)
+            self.db.set('meme_armed:' + str(sender), utc() + 1800)
+            self.db.set('manual_armed:' + str(sender), 0)
+            total = self.db.count(KIND, [MEME_BANK])
+            return (
+                f'Meme Bank mode ON for 30 min (currently {total} waiting).\n'
+                'Send 1 or multiple meme images (albums allowed!). Caption optional — if blank, bot auto-adds a 4-8 word viral caption + live trending $COIN.\n'
+                'Send /meme_done when finished.'
+            )
+        return None
+
     def receive(self, message):
         sender = message['from']['id']
         text = message_text(message)
@@ -204,6 +424,8 @@ class ManualPosts:
             return json.dumps(self.status(), indent=2)
         if name == '/manual_queue':
             return '\n'.join((r['id'] + ' ' + r['status'] for r in self.db.list(KIND, limit=15))) or 'No manual posts'
+        if name in MEME_COMMANDS:
+            return self._meme_command(name, arg, sender, message)
         if name in ('/manual_preview', '/manual_cancel', '/manual_retry', '/manual_reconcile'):
             return self.control(name, arg, sender)
         picture = message if message.get('photo') or message.get('document') else None
@@ -222,11 +444,16 @@ class ManualPosts:
                 self.db.set('manual_armed:' + str(sender), utc() + 900)
             return 'Manual mode ready for 15 minutes. Send ONE image with its caption, or send the image then its text. Completed pair authorizes direct publication; /manual_cancel cancels composition. Separate cap: 10/day.'
         if picture is not None:
+            meme_armed = self.db.state('meme_armed:' + str(sender), 0) > utc()
+            if meme_armed and name != '/manual':
+                if text.startswith('/'):
+                    return 'Send a meme image (caption optional) or /meme_done to exit Meme Bank mode.'
+                return self._add_to_meme_bank(picture, sender, custom_caption=text)
             if text.startswith('/') and name != '/manual':
-                return 'Use /manual in the image caption to authorize a manual post.'
+                return 'Use /manual or /meme_add in the image caption.'
             armed = self.db.state('manual_armed:' + str(sender), 0) > utc()
             if name != '/manual' and (not armed):
-                return 'For a manual image post, first send /manual, or put /manual followed by your text in the image caption.'
+                return 'Send /manual for an instant post, or /meme_add to save images to your auto Meme Bank.'
             if self.db.budget_used(self.day(), 'manual_posts') >= CAP:
                 raise ValueError('Manual daily cap reached: 10/10; automatic posts continue normally')
             photo = self._photo(picture)
@@ -302,7 +529,7 @@ class ManualPosts:
         return 'Manual post queued for an explicit retry.'
 
     def status(self):
-        return {'daily_cap': CAP, 'day': self.day(), 'used_or_reserved': self.db.budget_used(self.day(), 'manual_posts'), 'automatic_cap_and_spacing': 'unchanged', 'image_source': 'user_supplied', 'pending': self.db.count(KIND, [QUEUED, MEDIA, SENDING]), 'last': dict(self.last)}
+        return {'daily_cap': CAP, 'day': self.day(), 'used_or_reserved': self.db.budget_used(self.day(), 'manual_posts'), 'meme_bank_waiting': self.db.count(KIND, [MEME_BANK]), 'meme_posted_today': self.db.budget_used(self.day(), 'meme_bank_posts'), 'meme_daily_cap': self._meme_cap(), 'automatic_cap_and_spacing': 'unchanged', 'image_source': 'user_supplied', 'pending': self.db.count(KIND, [QUEUED, MEDIA, SENDING]), 'last': dict(self.last)}
 
     def start(self):
         if self.s.telegram_token and (self.task is None or self.task.done()):
@@ -361,8 +588,20 @@ class ManualPosts:
                         if rows:
                             await self.process(rows[0]['id'])
                         else:
-                            await self.wake.wait()
-                            continue
+                            has_bank = False
+
+                            def _db_work_meme():
+                                nonlocal has_bank
+                                has_bank = self.db.count(KIND, [MEME_BANK]) > 0
+                                if has_bank:
+                                    self._promote_meme(force=False)
+                                return (None, None)
+                            await run_db(self.db, _db_work_meme)
+                            if has_bank:
+                                delay = 60
+                            else:
+                                await self.wake.wait()
+                                continue
             except asyncio.CancelledError:
                 raise
             except Exception as error:
