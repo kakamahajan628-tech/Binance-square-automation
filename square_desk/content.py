@@ -718,14 +718,16 @@ class FactChecker:
         event_key = (draft.get('event') or {}).get('event_key')
 
         def authored_text(item):
-            body = item['body']
+            if not isinstance(item, dict):
+                return ''
+            body = item.get('body') or ''
             footer = item.get('recorded_evidence_footer')
             if footer:
                 body = body.replace('\n\n' + footer, '')
             suffix = item.get('presentation_suffix')
             if suffix and body.endswith('\n\n' + suffix):
                 body = body[:-(len(suffix) + 2)]
-            return item['title'] + '\n' + body
+            return (item.get('title') or '') + '\n' + body
         combined = authored_text(draft)
         for row in self.db.list('draft', since=utc() - 7 * 86400, limit=10000):
             if row['id'] == exclude or row['status'] in ('rejected', 'expired'):
