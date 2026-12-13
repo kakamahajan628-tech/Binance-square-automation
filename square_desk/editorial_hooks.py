@@ -60,15 +60,15 @@ TITLES = {
 
 QUESTIONS = {
     1: ('Chasing this move or waiting for a pullback?', 'Staying patient or feeling the FOMO right now?'),
-    2: ('Real breakout or classic fakeout — which side are you on?', 'Continuation next or quick rejection here?'),
+    2: ('Real breakout or classic fakeout: which side are you on?', 'Continuation next or quick rejection here?'),
     3: ('Be honest: sticking to your levels or trading the candle?', 'Buying the dip or waiting for a lower sweep?'),
     4: ('Entering here or sitting on hands for a cleaner retest?', 'Strong momentum or overextended chop?'),
     5: ('Tight stop or giving this volatility room to breathe?', 'Would you take profits here or let it ride?'),
-    6: ('Bullish continuation or liquidity trap — what is your read?', 'Watching the chart or already positioned?'),
+    6: ('Bullish continuation or liquidity trap: what is your read?', 'Watching the chart or already positioned?'),
     7: ('Clean close above resistance or rejection back into range?', 'What level flips your bias on this chart?'),
     8: ('Riding the leader or rotating into the laggard?', 'Which ticker has the cleaner setup today?'),
     9: ('Patient sniper or instant green-candle clicker?', 'How many times has this exact trap caught you?'),
-    10: ('Bold targets or clear invalidation — what matters more?', 'Bullish or bearish from these levels?'),
+    10: ('Bold targets or clear invalidation: what matters more?', 'Bullish or bearish from these levels?'),
 }
 
 def concept_title(concept):
