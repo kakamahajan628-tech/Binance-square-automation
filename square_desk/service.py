@@ -100,7 +100,7 @@ class Desk:
             if key in ('daily_target', 'hourly_cap', 'gap_seconds', 'mode', 'ai_auto_publish'):
                 setattr(settings, key, value)
         if settings.require_post_image:
-            settings.image_daily_cap = settings.daily_target
+            settings.image_daily_cap = max(settings.daily_target + 8, settings.daily_target * 2)
 
     def status(self):
         now = utc()
@@ -485,12 +485,16 @@ class Desk:
             p['visual_mix'].pop('asset_id',None)
         from .editorial_cards_v32 import recipe as card_recipe
         prepared_card = card_recipe(p) if not event else None
-        if self.s.require_post_image and self.db.budget_used(day, 'image_attempts') >= 2 * self.s.daily_target:
+        if self.s.require_post_image:
+            from .image_budget import release_terminal
+            release_terminal(self.db)
+        attempt_cap = max(24, 3 * self.s.daily_target)
+        if self.s.require_post_image and self.db.budget_used(day, 'image_attempts') >= attempt_cap:
             raise ImageFailure('budget_exhausted', 'Image attempt safety cap reached')
         if not self.db.reserve_budget(day, 'images', 1, self.s.image_daily_cap):
             raise ImageFailure('budget_exhausted', 'Image budget exhausted')
         if self.s.require_post_image:
-            self.db.reserve_budget(day, 'image_attempts', 1, 2 * self.s.daily_target)
+            self.db.reserve_budget(day, 'image_attempts', 1, attempt_cap)
         from .chart_alignment import for_draft
         return {'id': ident, 'payload': p, 'row': row, 'data': data if event else None, 'context': context,
                 'day': day, 'automatic': automatic, 'approval_binding':digest(row['payload']),
