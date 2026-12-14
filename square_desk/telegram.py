@@ -816,7 +816,7 @@ class Telegram:
                 self.db.set('runtime_settings', values)
                 setattr(self.s, key, value)
                 if key == 'daily_target' and self.s.require_post_image:
-                    self.s.image_daily_cap = value
+                    self.s.image_daily_cap = max(value + 8, value * 2)
                 self.db.log('SECURITY', 'Runtime publication setting changed: ' + key)
                 return ('return', 'Setting persisted.')
             if command == '/policy_clear':
