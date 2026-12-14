@@ -153,7 +153,7 @@ class Settings:
         s.illustration_share_percent = int(os.getenv('DESK_ILLUSTRATION_SHARE_PERCENT', '35'))
         if s.require_post_image:
             s.auto_images = True
-            s.image_daily_cap = s.daily_target
+            s.image_daily_cap = max(s.daily_target + 8, s.daily_target * 2)
         s.validate()
         return s
 
