@@ -244,14 +244,19 @@ def build_breaking_draft(item, news_id):
     if item.get('is_binance') and ticker != 'BNB':
         tags = f'${ticker} $BNB #Binance #CryptoNews #BinanceSquare'
 
+    b1 = re.sub(r'^-\s*', '', bullets[0]) if len(bullets) > 0 else clean_title
+    b2 = re.sub(r'^-\s*', '', bullets[1]) if len(bullets) > 1 else ''
+    b3 = re.sub(r'^-\s*', '', bullets[2]) if len(bullets) > 2 else ''
     body = (
         f'{hook}\n\n'
-        + '\n'.join(bullets)
-        + f'\n\nSource: {source_name}.\n\n'
-        + f'{cta}\n\n'
-        + f'{tags}\n\n'
-        + 'Not financial advice · DYOR.'
-    )
+        f'Key Wire\n{b1}\n\n'
+        f'Vol Watch\n{b2}\n\n'
+        f'Trade Plan\n{b3}\n\n'
+        f'Source: {source_name}.\n\n'
+        f'{cta}\n\n'
+        f'{tags}\n\n'
+        'Not financial advice · DYOR.'
+    ).replace('\u2014', '. ').replace('\u2013', '-').replace('**', '').replace('__', '')
 
     return {
         'title': draft_title,
