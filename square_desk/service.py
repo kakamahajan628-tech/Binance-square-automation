@@ -100,7 +100,7 @@ class Desk:
             if key in ('daily_target', 'hourly_cap', 'gap_seconds', 'mode', 'ai_auto_publish'):
                 setattr(settings, key, value)
         if settings.require_post_image:
-            settings.image_daily_cap = max(settings.daily_target + 8, settings.daily_target * 2)
+            settings.image_daily_cap = max(settings.daily_target + 16, settings.daily_target * 3)
 
     def status(self):
         now = utc()
@@ -457,12 +457,12 @@ class Desk:
                             ends = [x['end'] for x in primary['payload']['candles'][-48:]]
                             curves = []
                             for peer in p['internal_evidence'].get('related', [])[:2]:
-                                row = snapshot_row(self.db, digest([m['source'], peer['symbol'], 900, as_of]))
-                                if not row:
+                                peer_row = snapshot_row(self.db, digest([m['source'], peer['symbol'], 900, as_of]))
+                                if not peer_row:
                                     continue
                                 try:
                                     from .models import Snapshot
-                                    snap = Snapshot.read(row['payload'])
+                                    snap = Snapshot.read(peer_row['payload'])
                                     snap.validate(as_of + 1, self.s.candle_max_age)
                                 except (KeyError, ValueError, TypeError):
                                     continue
@@ -471,7 +471,7 @@ class Desk:
                                 if [x.end for x in snap.candles[-48:]] != ends:
                                     continue
                                 closes = [x.close for x in snap.candles[-48:]]
-                                curves.append({'symbol': snap.symbol, 'indexed': [x / closes[0] * 100 for x in closes], 'snapshot_digest': digest(row['payload'])})
+                                curves.append({'symbol': snap.symbol, 'indexed': [x / closes[0] * 100 for x in closes], 'snapshot_digest': digest(peer_row['payload'])})
                             if len(curves) == 2:
                                 context['peer_curves'] = curves
             context.update(renderer='institutional-v32-1', font_pack=FONT_PACK)
@@ -488,7 +488,7 @@ class Desk:
         if self.s.require_post_image:
             from .image_budget import release_terminal
             release_terminal(self.db)
-        attempt_cap = max(24, 3 * self.s.daily_target)
+        attempt_cap = max(60, 6 * self.s.daily_target)
         if self.s.require_post_image and self.db.budget_used(day, 'image_attempts') >= attempt_cap:
             raise ImageFailure('budget_exhausted', 'Image attempt safety cap reached')
         if not self.db.reserve_budget(day, 'images', 1, self.s.image_daily_cap):
