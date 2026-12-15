@@ -9,42 +9,42 @@ CYCLE = ('market_detective', 'meme_learn', 'multi_coin', 'myth_qa', 'psychology'
          'meme_learn', 'myth_qa', 'multi_coin', 'psychology', 'market_detective',
          'meme_learn', 'risk_clinic', 'crypto_exploration', 'multi_coin', 'market_detective')
 STYLES = {
-    'market_detective': ('Write like a sharp Crypto Twitter / Binance Square trader breaking down a live chart. Use natural trader terms (fakeout, retest, sweep, breakout, dip-buying, FOMO, chop) where accurate, never textbook jargon. Open with a punchy tension line, give 2-3 crisp level/volume takeaways, and state what breaks the thesis.',
-        ('The live chart tension', 'Key levels and volume clue', 'What flips the bias'),
-        ('Fakeout or Real Breakout?', 'Support Holding by a Thread?', 'Big Volume Jump: Who Takes Control Next?', 'Bulls Pushing, But Watch This Level'),
-        ('Real breakout or classic fakeout: which side are you on?', 'Buying this dip or waiting for a clean retest?'), 'MarketAnalysis'),
-    'psychology': ('Call out one real trader habit using this live chart as context: FOMO chasing green candles, panic-selling red wicks, moving stops, or revenge trading. Keep it punchy, relatable and human: zero lecture tone.',
-        ('The trader trap right now', 'Why it wrecks entries', 'One rule to stay sharp'),
-        ('Chasing Green Candles Again?', 'The Chart Moved. Did Your Plan Just Disappear?', 'FOMO Hits Hardest Right at Resistance', 'Panic Wicks Shake Out Weak Hands Fast'),
-        ('Be honest: chasing this move or waiting for a pullback?', 'What keeps you from FOMO-clicking on a fast candle?'), 'TradingPsychology'),
-    'multi_coin': ('Compare the main coin against both verified peers like a quick Binance Square watchlist check. Highlight which chart looks stronger on the hourly/daily tape without claiming unproven correlation or sector hype.',
-        ('Main coin pulse', 'Peer tape comparison', 'Where the edge sits'),
-        ('Strongest Chart on the Watchlist Right Now?', 'Same Tape, Very Different Strength', 'Leader vs Laggard: Which One Holds?', 'One Chart Is Running, Two Are Lagging'),
-        ('Rotating into the leader or hunting the laggard bounce?', 'Which of these charts would you actually trade today?'), 'CryptoWatchlist'),
-    'myth_qa': ('Bust one popular CT trading myth in plain trader English (oversold RSI means instant bounce, big volume means instant moon, tight stop means safe trade). Connect it directly to the live observation.',
-        ('The CT myth', 'What the chart actually shows', 'How smart traders read it'),
-        ('Myth: Low RSI Means an Instant Bounce', 'Loud Green Candle Does Not Equal Safe Entry', 'Why Most Traders Misread Volume Spikes', 'Stop Calling Every Dip a Reversal'),
-        ('Which crypto myth burned you the hardest?', 'Do you trust RSI bounces or wait for structure first?'), 'CryptoLearning'),
-    'meme_learn': ('Write a short, genuinely funny, relatable Crypto Twitter style meme-post tied to this live coin (e.g. "Me: I will wait for a clean retest. Also me: buys the exact top of a 15m green candle"). Keep the punchline tight and drop one sharp trader takeaway right underneath. No shaming or fake profit claims.',
-        ('The relatable meme moment', 'Why every trader falls for it', 'The smarter play'),
-        ('Me Waiting for a Retest vs Me Seeing One Green Candle', 'Plan: Buy Support. Reality: Buys Exact Resistance', 'The Watchlist Is Calm. My Trigger Finger Is Not', 'Paper Hands on Red, FOMO Hands on Green'),
-        ('Tag your trading habit: patient sniper or instant FOMO clicker?', 'Be real: how many times have you bought the exact local top?'), 'CryptoMemes'),
-    'risk_clinic': ('Frame one crisp risk trade-off on this chart: chasing mid-range vs waiting for support, wide stop vs getting wicked out, or taking partial profit vs holding for more. Use plain trader talk, no invented PnL.',
-        ('The entry vs risk trade-off', 'Where the setup invalidates', 'Quick pre-entry check'),
-        ('Good Chart, Bad Entry Still Loses Money', 'Chasing Mid-Range Is How Wicks Catch You', 'Where Does This Move Actually Break?', 'Define the Exit Before the Entry'),
-        ('Would you enter here or wait for a better R:R level?', 'Tight stop or room to breathe on volatile moves?'), 'RiskManagement'),
-    'crypto_exploration': ('Break down one practical crypto market mechanic tied to this chart (spot liquidity, slippage on thin books, spread, breakout vs sweep) in crisp plain English with a simple analogy.',
-        ('The mechanic in action', 'Why it moves the candle', 'How to spot it live'),
-        ('Why Thin Liquidity Turns Small Moves Into Wicks', 'Spot Volume vs Real Follow-Through', 'What Actually Moves a Fast Candle?', 'Reading Spread and Liquidity on Volatile Coins'),
-        ('Have you ever been wicked out by thin liquidity?', 'What do you check first before trading a high-volatility alt?'), 'CryptoEducation'),
-    'community_ethics': ('Spark a sharp, fair debate about crypto feed culture: loud price targets vs clear invalidation, hype threads vs actual charts, or why traders ignore risk until a dump hits.',
-        ('The CT debate', 'Both sides of the take', 'What actually helps traders'),
-        ('Loud Targets Get Clicks, Clear Stops Save Accounts', 'Why Nobody Posts Their Invalidation Level', 'Hype Caption vs Actual Chart Reality', 'What Makes a Crypto Post Actually Useful?'),
-        ('Do you prefer bold calls or clear invalidation levels?', 'What makes you actually click and trust a crypto post?'), 'CryptoCommunity'),
-    'signal_review': ('Lay out the conditional setup cleanly with entry, invalidation, and targets in scannable trader language. Keep all heuristic and risk limits clear without sounding robotic.',
-        ('Conditional levels', 'Invalidation trigger', 'Execution caveats'),
-        ('Key Levels on Radar: Watch the Retest', 'Conditional Setup: Levels That Matter Now'),
-        ('Watching this retest or sitting on hands?',), 'RiskManagement'),
+    'market_detective': ('Write like a sharp Binance Square trader breaking down a live chart. Use concise, abbreviated plain-text headings (Tape Tension, Key Levels, Flip Trigger) on separate lines with zero markdown bold (**), zero hashes (#), and zero em dashes. Keep each section to 1-2 tight lines using natural trader terms (fakeout, retest, sweep, breakout, dip-buy, FOMO, chop) where accurate.',
+        ('Tape Tension', 'Key Levels', 'Flip Trigger'),
+        ('Fakeout or Breakout?', 'Sup Hold or Sweep?', 'Vol Jump: Who Leads?', 'Bulls Push: Watch This Level'),
+        ('Breakout (A) or Fakeout (B)? Drop A or B below.', 'Buying dip (A) or waiting retest (B)? Drop A or B.'), 'MarketAnalysis'),
+    'psychology': ('Call out one real trader habit using this live chart: FOMO chasing green candles, panic-selling red wicks, moving stops, or revenge entries. Use concise plain-text headings (Trader Trap, Why It Hurts, Clean Rule) with zero markdown bold, zero hashes, and zero em dashes. Keep it punchy and direct.',
+        ('Trader Trap', 'Why It Hurts', 'Clean Rule'),
+        ('Chasing Green Wicks?', 'Chart Moved, Plan Gone?', 'FOMO Hits at Res', 'Red Wicks Shake Weak Hands'),
+        ('Chasing move (A) or waiting pullback (B)? Drop A or B.', 'Sniping levels (A) or FOMO clicking (B)? Comment A or B.'), 'TradingPsychology'),
+    'multi_coin': ('Compare the main coin against both verified peers like a quick watchlist check. Use concise plain-text headings (Lead Chart, Peer Tape, Edge Check) with zero markdown bold, zero hashes, and zero em dashes. Highlight which chart looks stronger on the hourly/daily tape without claiming unproven correlation.',
+        ('Lead Chart', 'Peer Tape', 'Edge Check'),
+        ('Strongest Chart Now?', 'Same Tape, Diff Strength', 'Leader vs Laggard Check', 'One Runs, Two Lag'),
+        ('Trading leader (A) or laggard bounce (B)? Drop A or B.', 'Rotating into strength (A) or staying cash (B)? Drop A or B.'), 'CryptoWatchlist'),
+    'myth_qa': ('Bust one popular CT trading myth in plain trader English (low RSI means instant bounce, high vol means instant moon, tight stop means safe trade). Use concise plain-text headings (CT Myth, Live Tape, Smart Read) with zero markdown bold, zero hashes, and zero em dashes.',
+        ('CT Myth', 'Live Tape', 'Smart Read'),
+        ('Myth: Low RSI = Bounce', 'Big Green Candle != Safe Entry', 'Vol Spike Misread Trap', 'Not Every Dip Is a Reversal'),
+        ('Trust RSI bounce (A) or wait structure (B)? Drop A or B.', 'Wait close (A) or buy wick (B)? Comment A or B.'), 'CryptoLearning'),
+    'meme_learn': ('Write a short, punchy Crypto Twitter style meme-post tied to this live coin (e.g. "Me: waiting for clean retest. Also me: buys top of green candle"). Use concise plain-text headings (Meme Hit, Real Trap, Clean Play) with zero markdown bold, zero hashes, and zero em dashes. Keep it tight and sharp.',
+        ('Meme Hit', 'Real Trap', 'Clean Play'),
+        ('Plan vs FOMO Click', 'Buy Sup Plan, Buy Res Reality', 'Calm Watchlist, Fast Finger', 'Red Panic, Green FOMO'),
+        ('Patient sniper (A) or FOMO clicker (B)? Drop A or B.', 'Wait retest (A) or market buy (B)? Comment A or B.'), 'CryptoMemes'),
+    'risk_clinic': ('Frame one crisp risk trade-off on this chart: chasing mid-range vs waiting for support, wide stop vs wick-out, or partial TP vs holding. Use concise plain-text headings (R:R Check, Break Level, Entry Rule) with zero markdown bold, zero hashes, and zero em dashes.',
+        ('R:R Check', 'Break Level', 'Entry Rule'),
+        ('Good Chart, Bad Entry', 'Mid-Range Wick Trap', 'Where Setup Breaks', 'Exit First, Entry Next'),
+        ('Enter here (A) or wait better R:R (B)? Drop A or B.', 'Tight stop (A) or wider room (B)? Comment A or B.'), 'RiskManagement'),
+    'crypto_exploration': ('Break down one practical crypto market mechanic tied to this chart (spot liquidity, thin-book slippage, spread, sweep vs break) in crisp plain English. Use concise plain-text headings (Book Mechanic, Wick Driver, Live Signal) with zero markdown bold, zero hashes, and zero em dashes.',
+        ('Book Mechanic', 'Wick Driver', 'Live Signal'),
+        ('Thin Books, Sharp Wicks', 'Spot Vol vs Follow-Through', 'What Drives Fast Candles?', 'Spread & Liq Check'),
+        ('Trade high-vol alts (A) or stick to majors (B)? Drop A or B.', 'Check order book first (A) or chart only (B)? Drop A or B.'), 'CryptoEducation'),
+    'community_ethics': ('Spark a sharp, fair debate about crypto feed culture: loud targets vs clear stops, hype posts vs real charts. Use concise plain-text headings (Feed Debate, Two Sides, Real Edge) with zero markdown bold, zero hashes, and zero em dashes.',
+        ('Feed Debate', 'Two Sides', 'Real Edge'),
+        ('Loud Targets vs Clear Stops', 'Where Is the Stop Level?', 'Hype Caption vs Chart', 'What Makes a Post Useful?'),
+        ('Prefer bold targets (A) or clear stops (B)? Drop A or B.', 'Trust chart levels (A) or hype calls (B)? Comment A or B.'), 'CryptoCommunity'),
+    'signal_review': ('Lay out the conditional setup cleanly with entry, stop, and targets in scannable trader language. Use concise plain-text headings (Setup Levels, Stop Trigger, Risk Note) with zero markdown bold, zero hashes, and zero em dashes.',
+        ('Setup Levels', 'Stop Trigger', 'Risk Note'),
+        ('Key Levels: Watch Retest', 'Setup Radar: Levels Now'),
+        ('Watching retest (A) or sitting out (B)? Drop A or B.',), 'RiskManagement'),
 }
 
 def qualitative(metrics, changes):
@@ -172,9 +172,12 @@ def format_result(raw, evidence):
         return dict(raw)
     body = strip_metadata(raw['body'], evidence)
     body = re.sub(r'(?<!\w)#[A-Za-z][A-Za-z0-9_]*', '', body)  # Relevant tags are application-owned.
-    # Keep the existing no-em-dash writing rule. Limit emoji to one rather than
-    # decorating every heading or using visual urgency.
-    body = body.replace('\u2014', '. ')
+    # Enforce clean plain text: zero markdown bold/italics/hashes, zero em/en dashes.
+    body = re.sub(r'(?m)^\s{0,3}#{1,6}\s+', '', body)
+    body = re.sub(r'\*\*([^\n*]+)\*\*', r'\1', body)
+    body = re.sub(r'__([^\n_]+)__', r'\1', body)
+    body = body.replace('**', '').replace('__', '')
+    body = body.replace('\u2014', '. ').replace('\u2013', '-')
     emojis = list(re.finditer(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', body))
     for match in reversed(emojis[1:]):
         body = body[:match.start()] + body[match.end():]
@@ -187,8 +190,9 @@ def format_result(raw, evidence):
     # mechanically repeated question after its explanation.
     public_suffix = suffix({**brief, 'question': ''}, evidence['symbol']) if '?' in body else brief['suffix']
     body = body + '\n\n' + public_suffix + '\n\n' + DISCLAIMER
-    title = brief['title']
-    proposed = re.sub(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', '', raw['title']).strip().replace('\u2014', ': ')
+    body = body.replace('\u2014', '. ').replace('\u2013', '-').replace('**', '').replace('__', '')
+    title = brief['title'].replace('\u2014', ': ').replace('\u2013', '-').replace('**', '').replace('__', '')
+    proposed = re.sub(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', '', raw['title']).strip().replace('\u2014', ': ').replace('\u2013', '-').replace('**', '').replace('__', '')
     boring = re.search(r'volume[- ]driven|volume (?:context|analysis|outlook)|market observations|heuristic|\banalysis$', proposed, re.I)
     if (10 <= len(proposed) <= 110 and not boring
             and title_key(proposed) not in brief.get('_prior_title_keys', ())):
