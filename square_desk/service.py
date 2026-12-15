@@ -409,7 +409,7 @@ class Desk:
         pending = [r for r in self.db.list('draft', ['approved', 'queued', 'chart_rendering', 'uploading_image']) if r['id'] != ident and r['payload'].get('image') and (not prepared_image_url(r['payload'], self.s.square_key))]
         if len(pending) >= self.s.image_queue_limit:
             raise ImageFailure('queue_full', 'Image queue full; text posting remains available')
-        if automatic and (not (self.s.auto_images and self.s.mode == 'automatic' and self.s.ai_auto_publish and (row['status'] == 'approved') and (p.get('generated_by') == 'ai' or p.get('category') == 'education') and (p.get('risk') != 'high' and not p.get('human_review_required') or p.get('approved_at')) and (event or p.get('category') == 'education') and (not p.get('campaign_id')))):
+        if automatic and (not (self.s.auto_images and self.s.mode == 'automatic' and self.s.ai_auto_publish and (row['status'] == 'approved') and (p.get('generated_by') in ('ai', 'auto_breaking_news') or p.get('category') in ('education', 'news')) and (p.get('risk') != 'high' and not p.get('human_review_required') or p.get('approved_at')) and (event or p.get('category') in ('education', 'news')) and (not p.get('campaign_id')))):
             raise ImageFailure('ineligible', 'Automatic chart requires an eligible AI draft')
         day = datetime.now(ZoneInfo(self.s.timezone)).date().isoformat()
         if event:
@@ -611,7 +611,7 @@ class Desk:
             return
         row = self.db.get(ident)
         p = row['payload']
-        if row['status'] != 'approved' or (p.get('generated_by') != 'ai' and p.get('category') != 'education') or ((p.get('risk') == 'high' or p.get('human_review_required')) and not p.get('approved_at')):
+        if row['status'] != 'approved' or (p.get('generated_by') not in ('ai', 'auto_breaking_news') and p.get('category') not in ('education', 'news')) or ((p.get('risk') == 'high' or p.get('human_review_required')) and not p.get('approved_at')):
             return
         try:
             self.make_image(ident, automatic=True)
@@ -630,7 +630,7 @@ class Desk:
                 return ('return', None)
             row = self.db.get(ident)
             p = row['payload']
-            if row['status'] != 'approved' or (p.get('generated_by') != 'ai' and p.get('category') != 'education') or ((p.get('risk') == 'high' or p.get('human_review_required')) and not p.get('approved_at')):
+            if row['status'] != 'approved' or (p.get('generated_by') not in ('ai', 'auto_breaking_news') and p.get('category') not in ('education', 'news')) or ((p.get('risk') == 'high' or p.get('human_review_required')) and not p.get('approved_at')):
                 return ('return', None)
             return (None, None)
         _db_control, _db_result = await run_db(self.db, _db_work_6)
@@ -1164,7 +1164,7 @@ class Desk:
             self.runtime_status.stage('news_and_scan')
             return (None, None)
         _db_control, _db_result = await run_db(self.db, _db_work_21)
-        await self.news.poll()
+        await self.news.poll(self)
         from .editorial_inbox import prepare_async
         await prepare_async(self)
         if await run_db(self.db, lambda: utc() - self.db.state('last_scan_attempt', 0) >= self.s.scan_seconds or self.db.state('scan_requested', False)):
