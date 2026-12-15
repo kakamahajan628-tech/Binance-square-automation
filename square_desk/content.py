@@ -643,6 +643,8 @@ class FactChecker:
         if any((ord(ch) < 32 and ch not in '\n\t\r' for ch in text)):
             reasons.append('Control characters are not permitted')
         lower, upper = (self.s.article_min_words, self.s.article_max_words) if draft.get('article') else (self.s.post_min_words, self.s.post_max_words)
+        if draft.get('category') == 'news' and not draft.get('article'):
+            lower = min(lower, 45)
         if not lower <= len(draft['body'].split()) <= upper:
             reasons.append('Word count outside configured limits')
         length_error = square_length_error(draft, self.s)
