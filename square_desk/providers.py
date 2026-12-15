@@ -141,25 +141,28 @@ class BinanceProvider:
         if not isinstance(metadata, dict) or 'rateLimits' not in metadata:
             raise ProviderError('Missing official market metadata')
         self.metadata = metadata
-        stable = {'USDT', 'USDC', 'FDUSD', 'TUSD', 'DAI', 'USDP', 'BUSD', 'USD1', 'USDE', 'EUR', 'AEUR', 'EURI'}
-        excluded = {'SOXLB', 'NVDAB', 'TSLAB', 'COINB', 'AAPLB', 'AMZNB', 'MSFTB', 'METAB', 'GOOGLB', 'QQQB', 'SPYB', 'MSTRB', 'PLTRB'}
+        stable = {'USDT', 'USDC', 'FDUSD', 'TUSD', 'DAI', 'USDP', 'BUSD', 'USD1', 'USDE', 'EUR', 'AEUR', 'EURI', 'RLUSD', 'RWUSD', 'BFUSD', 'XUSD', 'PYUSD', 'CRVUSD', 'GHO', 'FRAX'}
+        excluded = {'SOXLB', 'NVDAB', 'TSLAB', 'COINB', 'AAPLB', 'AMZNB', 'MSFTB', 'METAB', 'GOOGLB', 'QQQB', 'SPYB', 'MSTRB', 'PLTRB', 'SPCXB', 'ANTB'}
         extra_ex = os.getenv('DESK_EXCLUDE_SYMBOLS', '')
         if extra_ex:
             excluded |= {s.strip().upper() for s in extra_ex.split(',') if s.strip()}
         stable = stable | excluded
+        priority_majors = ('BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'PEPE', 'SUI', 'ADA', 'AVAX', 'LINK', 'TON', 'NEAR', 'ARB', 'OP', 'LTC', 'UNI', 'AAVE')
         eligible = {}
         for pair in metadata.get('symbols', []):
             base = pair.get('baseAsset', '')
             if (pair.get('quoteAsset') == 'USDT' and pair.get('status') == 'TRADING'
                     and pair.get('isSpotTradingAllowed', False) and base not in stable
                     and re.fullmatch(r'[A-Z0-9]{2,12}', base)
-                    and not base.endswith(('UP', 'DOWN', 'BULL', 'BEAR'))):
+                    and not base.endswith(('UP', 'DOWN', 'BULL', 'BEAR'))
+                    and not (len(base) >= 5 and base.endswith('B'))):
                 eligible[pair['symbol']] = base
         tickers = await self.http.get(self.host, '/api/v3/ticker/24hr', {'type': 'MINI'})
         if not isinstance(tickers, list):
             raise ProviderError('Invalid market discovery response')
         ranked = []
         movers = []
+        mover_floor = max(min_quote_volume, 25_000_000)
         for ticker in tickers:
             base = eligible.get(ticker.get('symbol'))
             try:
@@ -168,22 +171,25 @@ class BinanceProvider:
                 continue
             if base and math.isfinite(volume) and volume >= min_quote_volume:
                 ranked.append((volume, base))
-                try:
-                    open_p = float(ticker.get('openPrice', 0))
-                    last_p = float(ticker.get('lastPrice', 0))
-                    if open_p > 0 and math.isfinite(open_p) and math.isfinite(last_p):
-                        pct = abs((last_p - open_p) / open_p) * 100.0
-                        if math.isfinite(pct):
-                            movers.append((pct, volume, base))
-                except (TypeError, ValueError):
-                    pass
+                if volume >= mover_floor:
+                    try:
+                        open_p = float(ticker.get('openPrice', 0))
+                        last_p = float(ticker.get('lastPrice', 0))
+                        if open_p > 0 and math.isfinite(open_p) and math.isfinite(last_p):
+                            pct = abs((last_p - open_p) / open_p) * 100.0
+                            if math.isfinite(pct):
+                                movers.append((pct, volume, base))
+                    except (TypeError, ValueError):
+                        pass
         ranked.sort(reverse=True)
         movers.sort(reverse=True)
-        mover_slots = max(1, min(limit // 3, 35))
+        liquid_set = {base for _, base in ranked}
+        core_majors = [s for s in priority_majors if s in liquid_set]
+        mover_slots = max(1, min(limit // 4, 10))
         hot_symbols = [base for _, _, base in movers[:mover_slots]]
         liquid_symbols = [base for _, base in ranked[:limit]]
-        # Keep BTC/ETH anchors, then hot 24h gainers/losers, then remaining liquid majors.
-        symbols = list(dict.fromkeys([s for s in ('BTC', 'ETH') if s in liquid_symbols] + hot_symbols + liquid_symbols))[:limit]
+        # Quality over quantity: high-search liquid majors first, then liquid $25M+ 24h movers, then top volume.
+        symbols = list(dict.fromkeys(core_majors + hot_symbols + liquid_symbols))[:limit]
         if not symbols:
             raise ProviderError('No liquid spot symbols discovered')
         return symbols
