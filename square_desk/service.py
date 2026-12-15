@@ -100,7 +100,7 @@ class Desk:
             if key in ('daily_target', 'hourly_cap', 'gap_seconds', 'mode', 'ai_auto_publish'):
                 setattr(settings, key, value)
         if settings.require_post_image:
-            settings.image_daily_cap = max(settings.daily_target + 16, settings.daily_target * 3)
+            settings.image_daily_cap = min(100, max(settings.daily_target + 16, settings.daily_target * 3))
 
     def status(self):
         now = utc()
