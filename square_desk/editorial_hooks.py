@@ -88,8 +88,17 @@ def preview_instruction():
             'Keep all caveats, complete sentences, and the configured word count intact. ')
 
 def readable_opening(body, symbol):
-    # Ensure one clean $SYMBOL cashtag in the opening without duplicating "SYMBOL: SYMBOL".
+    # Ensure one clean $SYMBOL cashtag in the opening without gluing it onto a short heading.
     body = re.sub(r'^(\$?' + re.escape(symbol) + r')\s*:\s*\$?' + re.escape(symbol) + r'\b', '$' + symbol, body, flags=re.I)
+    lines = body.split('\n', 1)
+    first_line = lines[0].strip()
+    rest = lines[1] if len(lines) > 1 else ''
+    # If line 1 is a short plain-text heading (1-4 words, no punctuation), check/insert $SYMBOL on the content line instead.
+    if rest and len(first_line.split()) <= 4 and not re.search(r'[.!?]$', first_line):
+        clean_heading = re.sub(r'^\$?' + re.escape(symbol) + r'\s+', '', first_line, flags=re.I).strip()
+        if '$' + symbol in rest[:140]:
+            return clean_heading + '\n' + rest
+        return clean_heading + '\n$' + symbol + ' ' + rest.lstrip()
     first = re.split(r'(?<=[.!?])\s+|\n', body, maxsplit=1)[0]
     if '$' + symbol in first:
         return body
