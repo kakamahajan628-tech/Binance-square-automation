@@ -105,19 +105,37 @@ def _clean_text(text):
     return text
 
 
+_NON_TICKER_CAPS = {
+    'USD', 'USDT', 'USDC', 'FDUSD', 'TRY', 'EUR', 'UTC', 'APR', 'APY', 'VIP',
+    'SEC', 'ETF', 'FED', 'CPI', 'FOMC', 'ATH', 'CEO', 'AI', 'NFT', 'DAO',
+    'DEX', 'CEX', 'PNL', 'ROI', 'TVL', 'KYC', 'AML', 'API', 'RSS', 'BINANCE',
+    'WILL', 'LIST', 'DELIST', 'WITH', 'SEED', 'TAG', 'APPLIED', 'ON', 'OF',
+    'TO', 'IN', 'AT', 'BY', 'FOR', 'AND', 'THE', 'NEW', 'SPOT', 'MARGIN',
+    'FUTURES', 'PERP', 'NOTICE', 'ALERT', 'BREAKING', 'UPDATE', 'REMOVE',
+    'REMOVAL', 'TRADING', 'PAIR', 'PAIRS', 'SUPPORT', 'TOKEN', 'COIN',
+    'NETWORK', 'UPGRADE', 'SWAP', 'REBRAND', 'LAUNCHPOOL', 'HODLER',
+    'AIRDROP', 'MEGADROP', 'ALPHA', 'PRE', 'MARKET', 'NOW', 'TOP', 'LIVE',
+}
+
+
 def extract_ticker(title, summary=''):
     # 1. Explicit parenthetical ticker in Binance listings, e.g. "Binance Will List FooBar (FOO)"
-    m = re.search(r'\(([A-Z]{2,10})\)', title)
-    if m and m.group(1) not in {'USD', 'USDT', 'USDC', 'FDUSD', 'TRY', 'EUR', 'BTC', 'ETH', 'UTC', 'APR', 'APY', 'VIP', 'SEC', 'ETF', 'FED', 'CPI', 'FOMC'}:
+    m = re.search(r'\(([A-Z0-9]{2,10})\)', title)
+    if m and m.group(1) not in _NON_TICKER_CAPS:
         return m.group(1)
     # 2. Explicit $TICKER mention
-    m2 = re.search(r'\$([A-Z]{2,10})\b', title)
-    if m2:
+    m2 = re.search(r'\$([A-Z0-9]{2,10})\b', title)
+    if m2 and m2.group(1) not in _NON_TICKER_CAPS:
         return m2.group(1)
-    # 3. Known major coin names in title then summary
+    # 3. Known major coin names in title
     for pat, sym in COIN_NAME_MAP:
         if pat.search(title):
             return sym
+    # 4. Standalone all-caps ticker in title (e.g. "Binance Will Delist PNUT on 2026-12-16")
+    for tok in re.findall(r'\b([A-Z]{2,10})\b', title):
+        if tok not in _NON_TICKER_CAPS:
+            return tok
+    # 5. Known major coin names in summary
     for pat, sym in COIN_NAME_MAP:
         if pat.search(summary[:300]):
             return sym
