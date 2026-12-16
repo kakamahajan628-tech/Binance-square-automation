@@ -162,7 +162,7 @@ class BinanceProvider:
             raise ProviderError('Invalid market discovery response')
         ranked = []
         movers = []
-        mover_floor = max(min_quote_volume, 25_000_000)
+        mover_floor = max(min_quote_volume, 50_000_000)
         for ticker in tickers:
             base = eligible.get(ticker.get('symbol'))
             try:
