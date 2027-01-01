@@ -5,6 +5,7 @@ from pathlib import Path
 import asyncio
 import json
 import logging
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 import sqlite3
@@ -913,7 +914,8 @@ class Desk:
                             original=self.db.conn.execute('SELECT id FROM entities WHERE kind=? AND fingerprint=?',('signal',setup_fingerprint(signal))).fetchone()
                             if not original:raise ValueError('Original paper setup link unavailable')
                             ident=original[0]
-                        candidates.append({'symbol': row['symbol'], 'category': 'setup', 'priority': 85, 'angle': 'risk', 'metrics': {**row['metrics'], 'entry': signal['entry'], 'stop': signal['stop'], 'target1': signal['target1'], 'target2': signal['target2'], 'confidence': signal['confidence'], 'risk_reward': signal['risk_reward']}, 'changes': row['changes'], 'direction': signal['direction'], 'as_of': row['metrics']['as_of'], 'signal_id': ident, 'setup_type':signal['type'],'setup_regime':context['name'], 'event_key': f"{row['symbol']}:setup:{int(row['metrics']['as_of'] // 14400)}"})
+                        if os.getenv('DESK_AUTO_PUBLISH_SIGNALS', 'false').strip().lower() in ('1', 'true', 'yes', 'on'):
+                            candidates.append({'symbol': row['symbol'], 'category': 'setup', 'priority': 85, 'angle': 'risk', 'metrics': {**row['metrics'], 'entry': signal['entry'], 'stop': signal['stop'], 'target1': signal['target1'], 'target2': signal['target2'], 'confidence': signal['confidence'], 'risk_reward': signal['risk_reward']}, 'changes': row['changes'], 'direction': signal['direction'], 'as_of': row['metrics']['as_of'], 'signal_id': ident, 'setup_type':signal['type'],'setup_regime':context['name'], 'event_key': f"{row['symbol']}:setup:{int(row['metrics']['as_of'] // 14400)}"})
                     candidates.extend(events(row, self.s))
                 weights = self.db.state('category_weights', {})
                 candidates.sort(key=lambda e: -(e['priority'] * weights.get(e['category'], 1)))
@@ -985,11 +987,12 @@ class Desk:
                         gap = planning_policy.caps()['gap']
                         last_sent = max((r['payload'].get('submitted_at', r['updated']) for r in published), default=0)
                         pending_rows = planning.list('draft', ['approved','queued','chart_rendering','uploading_image'])
+                        review_rows = planning.list('draft', ['review'])
+                        sym_hold = planning_policy.symbol_hold({'event':event}, published + pending_rows + review_rows, utc())
+                        if sym_hold:
+                            self.scan_observations['reason'] = sym_hold
+                            return ('continue', None)
                         if not review_event:
-                            hold = planning_policy.symbol_hold({'event':event}, published+pending_rows, utc())
-                            if hold:
-                                self.scan_observations['reason'] = hold
-                                return ('continue', None)
                             from .editorial_runtime import generation_hold
                             hold = generation_hold(self.s,event,published,pending_rows,utc(),planning_policy.caps()['daily'],gap)
                             if hold:
