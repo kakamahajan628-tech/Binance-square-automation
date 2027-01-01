@@ -1,6 +1,6 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from .models import utc
+from .models import utc, digest
 from .compliance import Compliance
 from .planning import PlanningStore
 from copy import copy
@@ -46,7 +46,13 @@ class Scheduler:
                 counts['waiting_media']+=1
                 last_reason='Image upload pending'
                 continue
-            candidate = max(now, draft.get('not_before', now))
+            # Organic jitter breaks fixed 90-minute bot clockwork while staying deterministic per draft.
+            if draft.get('priority', 0) >= 90:
+                jitter_sec = (int(digest([row['id'], 'jitter'])[:4], 16) % 4) * 60
+            else:
+                jitter_sec = (8 + (int(digest([row['id'], 'jitter'])[:4], 16) % 28)) * 60
+            base_start = max(now, draft.get('not_before', now))
+            candidate = base_start + jitter_sec
             if draft['category'] == 'education':
                 audience = db.state('audience_hours', {})
                 choices = []
