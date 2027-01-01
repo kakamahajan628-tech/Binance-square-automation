@@ -1,19 +1,23 @@
 """Content presentation only. No scheduling, network, publishing or image work."""
+from collections import deque
 import re
 from .models import digest, stamp, utc
 
 REVISION = '2026-10-06-content-mix-1'
 DISCLAIMER = 'Not financial advice · DYOR.'
+# Zero-egress RAM ring buffer of recently formatted titles to avoid repeating hooks/angles.
+_RECENT_TITLES = deque(maxlen=10)
+
 CYCLE = ('market_detective', 'meme_learn', 'multi_coin', 'myth_qa', 'psychology',
          'market_detective', 'meme_learn', 'risk_clinic', 'multi_coin', 'market_detective',
          'meme_learn', 'myth_qa', 'multi_coin', 'psychology', 'market_detective',
          'meme_learn', 'risk_clinic', 'crypto_exploration', 'multi_coin', 'market_detective')
 
 LAYOUTS = (
-    'Write in 3 short conversational trader paragraphs with NO section headings at all. Speak directly to the reader in plain human English (like a real trader sharing a quick live read). Keep it punchy, concise, zero bold (**), zero hashes (#), zero em dashes.',
-    'Use exactly 2 short, abbreviated plain-text headings (2 words max, e.g. Key Levels, Flip Trigger) on separate lines with 1-2 tight lines under each. Zero markdown bold (**), zero hashes (#), zero em dashes.',
-    'Open with one sharp contrarian 1-line take, then 2 ultra-short bullet lines of live chart proof, then 1 clean takeaway sentence. No headings, zero bold (**), zero hashes (#), zero em dashes.',
-    'Use 2 compact plain-text headings (2 words max, e.g. Tape Read, Risk Rule) with crisp 1-line points. Zero markdown bold (**), zero hashes (#), zero em dashes.',
+    'Write in 3 short conversational trader paragraphs with NO section headings at all. Tell it like a quick live market story: connect each observation to WHY it matters for traders right now instead of listing dry points. Plain human English, zero bold (**), zero hashes (#), zero em dashes.',
+    'Use exactly 2 short, abbreviated plain-text headings (2 words max, e.g. Key Levels, Flip Trigger) on separate lines with 1-2 tight lines under each. Explain WHY the level or volume reaction matters, not just what it is. Zero markdown bold (**), zero hashes (#), zero em dashes.',
+    'Open with one sharp contrarian 1-line take, then 2 ultra-short bullet lines explaining WHY the live tape supports it, then 1 clean takeaway sentence. No headings, zero bold (**), zero hashes (#), zero em dashes.',
+    'Use 2 compact plain-text headings (2 words max, e.g. Tape Read, Risk Rule) with crisp 1-line points that connect cause and trader reaction smoothly. Zero markdown bold (**), zero hashes (#), zero em dashes.',
 )
 
 HASHTAG_POOLS = (
@@ -25,43 +29,68 @@ HASHTAG_POOLS = (
 )
 
 STYLES = {
-    'market_detective': ('Break down this live chart like a sharp human trader sharing one clear observation. Use plain trader terms (fakeout, retest, sweep, breakout, dip-buy, chop) where accurate. Never use textbook filler like "recorded range", "this flow suggests", or "useful cross-check".',
+    'market_detective': ('Break down this live chart like a sharp human trader sharing one clear observation. Use plain trader terms (fakeout, retest, sweep, breakout, dip-buy, chop) where accurate. Explain why the move matters for buyers and sellers. Never use textbook filler like "recorded range", "this flow suggests", or "useful cross-check".',
         ('Key Levels', 'Vol Watch', 'Flip Trigger'),
         ('Fakeout or Breakout?', 'Sup Hold or Sweep?', 'Vol Jump: Who Leads?', 'Bulls Push: Watch This Level'),
         ('Holding this dip or waiting for a lower sweep?', 'Real breakout or fakeout here?', ''), 'MarketAnalysis'),
-    'psychology': ('Call out one real trader habit using this live chart: FOMO chasing green candles, panic-selling red wicks, or moving stops. Keep it human, blunt, and relatable with zero lecture tone.',
+    'psychology': ('Call out one real trader habit using this live chart: FOMO chasing green candles, panic-selling red wicks, or moving stops. Show why traders fall for it in the moment. Keep it human, blunt, and relatable with zero lecture tone.',
         ('Trader Trap', 'Why It Hurts', 'Clean Rule'),
         ('Chasing Green Wicks?', 'Chart Moved, Plan Gone?', 'FOMO Hits at Res', 'Red Wicks Shake Weak Hands'),
         ('Be honest: chasing this candle or waiting?', 'Still sticking to your levels today?', ''), 'TradingPsychology'),
-    'multi_coin': ('Compare the main coin against both verified peers like a quick human watchlist check. Point out which chart looks stronger on the live tape without robotic meta-phrases.',
+    'multi_coin': ('Compare the main coin against both verified peers like a quick human watchlist check. Point out which chart looks stronger on the live tape and why that relative strength matters without robotic meta-phrases.',
         ('Lead Chart', 'Peer Tape', 'Risk Check'),
         ('Strongest Chart Now?', 'Same Tape, Diff Strength', 'Leader vs Laggard Check', 'One Runs, Two Lag'),
         ('Rotating into the leader or staying patient?', 'Which chart looks cleanest to you right now?', ''), 'CryptoWatchlist'),
-    'myth_qa': ('Bust one common crypto trading myth in plain English (low RSI means instant bounce, high vol means instant moon, tight stop means safe trade) tied directly to this chart.',
+    'myth_qa': ('Bust one common crypto trading myth in plain English (low RSI means instant bounce, high vol means instant moon, tight stop means safe trade) tied directly to this chart, explaining why the myth fails in live markets.',
         ('CT Myth', 'Live Tape', 'Smart Read'),
         ('Myth: Low RSI = Bounce', 'Big Green Candle != Safe Entry', 'Vol Spike Misread Trap', 'Not Every Dip Is a Reversal'),
         ('Do you trust RSI bounces or wait for structure?', 'Wait for the close or buy the wick?', ''), 'CryptoLearning'),
-    'meme_learn': ('Write a short, funny, relatable Crypto Twitter style take tied to this live coin (e.g. "Me: waiting for clean retest. Also me: buys top of green candle"). Keep the punchline tight with one sharp trader takeaway underneath.',
+    'meme_learn': ('Write a short, funny, relatable Crypto Twitter style take tied to this live coin (e.g. "Me: waiting for clean retest. Also me: buys top of green candle"). Keep the punchline tight with one sharp explanation of why patience pays underneath.',
         ('Meme Hit', 'Real Trap', 'Clean Play'),
         ('Plan vs FOMO Click', 'Buy Sup Plan, Buy Res Reality', 'Calm Watchlist, Fast Finger', 'Red Panic, Green FOMO'),
         ('Patient sniper or instant FOMO clicker?', 'How many times have you bought the exact local top?', ''), 'CryptoMemes'),
-    'risk_clinic': ('Frame one crisp risk trade-off on this chart: chasing mid-range vs waiting for support, or wide stop vs getting wicked out. Plain trader talk, zero textbook jargon.',
+    'risk_clinic': ('Frame one crisp risk trade-off on this chart: chasing mid-range vs waiting for support, or wide stop vs getting wicked out. Explain why entry location controls risk. Plain trader talk, zero textbook jargon.',
         ('R:R Check', 'Break Level', 'Entry Rule'),
         ('Good Chart, Bad Entry', 'Mid-Range Wick Trap', 'Where Setup Breaks', 'Exit First, Entry Next'),
         ('Entering here or waiting for better R:R?', 'Tight stop or wider room on volatile moves?', ''), 'RiskManagement'),
-    'crypto_exploration': ('Break down one practical crypto market mechanic tied to this chart (spot liquidity, thin-book slippage, spread, sweep vs break) in plain everyday English.',
+    'crypto_exploration': ('Break down one practical crypto market mechanic tied to this chart (spot liquidity, thin-book slippage, spread, sweep vs break) in plain everyday English, explaining why it moves price fast.',
         ('Book Mechanic', 'Wick Driver', 'Live Signal'),
         ('Thin Books, Sharp Wicks', 'Spot Vol vs Follow-Through', 'What Drives Fast Candles?', 'Spread & Liq Check'),
         ('Trading high-vol alts or sticking to majors?', 'Do you check liquidity depth before entering?', ''), 'CryptoEducation'),
-    'community_ethics': ('Spark a sharp, fair debate about crypto feed culture: loud targets vs clear stops, hype posts vs real charts.',
+    'community_ethics': ('Spark a sharp, fair debate about crypto feed culture: loud targets vs clear stops, hype posts vs real charts, explaining why clear invalidation protects readers.',
         ('Feed Debate', 'Two Sides', 'Real Edge'),
         ('Loud Targets vs Clear Stops', 'Where Is the Stop Level?', 'Hype Caption vs Chart', 'What Makes a Post Useful?'),
         ('Prefer bold targets or clear invalidation levels?', 'What makes you actually trust a chart post?', ''), 'CryptoCommunity'),
-    'signal_review': ('Lay out the conditional setup cleanly with entry, stop, and targets in scannable trader language.',
+    'signal_review': ('Lay out the conditional setup cleanly with entry, stop, and targets in scannable trader language, explaining why the invalidation level defines the thesis.',
         ('Setup Levels', 'Stop Trigger', 'Risk Note'),
         ('Key Levels: Watch Retest', 'Setup Radar: Levels Now'),
         ('Watching this retest or sitting out?', ''), 'RiskManagement'),
 }
+
+
+def remember_title(title):
+    cleaned = str(title or '').strip()
+    if not cleaned:
+        return
+    key = title_key(cleaned)
+    if key and all(title_key(t) != key for t in _RECENT_TITLES):
+        _RECENT_TITLES.appendleft(cleaned[:140])
+
+
+def recent_title_history(db_titles, limit=10):
+    merged = []
+    seen = set()
+    for t in list(_RECENT_TITLES) + list(db_titles or ()):
+        s = str(t or '').strip()
+        if not s:
+            continue
+        k = title_key(s)
+        if k and k not in seen:
+            seen.add(k)
+            merged.append(s[:140])
+            if len(merged) >= limit:
+                break
+    return merged
 
 
 def qualitative(metrics, changes):
@@ -108,7 +137,9 @@ def plan(settings, db, event):
     description, outline, hooks, questions, tag = STYLES[style]
     visible = False
     recent = db.list('draft', since=utc() - 7 * 86400, limit=500)
-    prior_titles = [r['payload'].get('title', '') for r in recent]
+    db_titles = [r['payload'].get('title', '') for r in recent]
+    prior_titles = recent_title_history(db_titles, limit=10)
+    all_title_keys = list(dict.fromkeys(title_key(t) for t in list(_RECENT_TITLES) + db_titles if title_key(t)))
     layout_instruction = LAYOUTS[ordinal % len(LAYOUTS)]
     brief = {'version': REVISION, 'style': style, 'ordinal': ordinal, 'slot': slot,
              'instruction': description + ' ' + layout_instruction,
@@ -116,21 +147,21 @@ def plan(settings, db, event):
              'article_outline': outline,
              'question': questions[ordinal % len(questions)], 'tag': tag,
              'public_proof': visible, 'related': related,
-             'recent_titles': prior_titles[:6],
-             '_prior_title_keys': [title_key(t) for t in prior_titles],
+             'recent_titles': prior_titles[:10],
+             '_prior_title_keys': all_title_keys,
              'recent_openings': [r['payload'].get('body', '')[:150] for r in recent[:4]],
              'counts_as_mix_slot': not signal}
     if settings.editorial_rotation:
         from .editorial_rotation import apply
         apply(settings, db, event, brief, recent)
         hooks = (brief.pop('_concept_title'),) if '_concept_title' in brief else hooks
-    brief['title'] = choose_title(event['symbol'], hooks, ordinal, prior_titles)
+    brief['title'] = choose_title(event['symbol'], hooks, ordinal, list(_RECENT_TITLES) + db_titles)
     brief['suffix'] = suffix(brief, event['symbol'])
     return brief
 
 
 def title_key(title):
-    title = re.sub(r'\$[A-Za-z0-9]+', '', title)
+    title = re.sub(r'\$[A-Za-z0-9]+', '', str(title or ''))
     return ' '.join(re.findall(r'[a-z]+', title.lower()))
 
 
@@ -214,6 +245,7 @@ def format_result(raw, evidence):
             title = f"{cleaned} (${sym})"
         else:
             title = '$' + sym + ': ' + cleaned if '$' + sym not in cleaned else cleaned
+    remember_title(title)
     return {**raw, 'title': title, 'body': body, 'content_rendered_version': REVISION,
             'presentation_suffix': public_suffix}
 
