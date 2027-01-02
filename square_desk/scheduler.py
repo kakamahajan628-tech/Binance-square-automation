@@ -46,12 +46,17 @@ class Scheduler:
                 counts['waiting_media']+=1
                 last_reason='Image upload pending'
                 continue
-            # Organic jitter breaks fixed 90-minute bot clockwork while staying deterministic per draft.
-            if draft.get('priority', 0) >= 90:
-                jitter_sec = (int(digest([row['id'], 'jitter'])[:4], 16) % 4) * 60
-            else:
-                jitter_sec = (8 + (int(digest([row['id'], 'jitter'])[:4], 16) % 28)) * 60
             base_start = max(now, draft.get('not_before', now))
+            # Safe organic jitter (0-1 min for breaking news, 2-7 min for regular posts)
+            # bounded so it never pushes drafts past draft_max_age (default 30 min).
+            if draft.get('priority', 0) >= 90:
+                jitter_sec = (int(digest([row['id'], 'jitter'])[:4], 16) % 2) * 60
+            else:
+                jitter_sec = (2 + (int(digest([row['id'], 'jitter'])[:4], 16) % 6)) * 60
+            # Cap jitter so at least 2 min of freshness headroom remains.
+            if draft.get('event') and draft['event'].get('as_of'):
+                remaining = self.s.draft_max_age - (base_start - draft['event']['as_of']) - 120
+                jitter_sec = max(0, min(jitter_sec, int(remaining)))
             candidate = base_start + jitter_sec
             if draft['category'] == 'education':
                 audience = db.state('audience_hours', {})
@@ -65,8 +70,15 @@ class Scheduler:
                     candidate = -max(choices)[1]
             placed = False
             for _ in range(24 * 60):
-                if checker.check(draft, candidate):
-                    last_reason='Draft validation or freshness'
+                errors = checker.check(draft, candidate)
+                if errors and candidate > base_start:
+                    # Never let organic jitter block a draft that is still fresh right now.
+                    fallback_errors = checker.check(draft, base_start)
+                    if not fallback_errors:
+                        candidate = base_start
+                        errors = []
+                if errors:
+                    last_reason='Draft validation or freshness: ' + str(errors[0])[:80]
                     break
                 gate=policy.gate(row, candidate, scheduled=True)
                 if not gate:
